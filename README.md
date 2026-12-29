@@ -86,6 +86,7 @@ Every lesson is a single, self-contained HTML file with three tabs — 👁 **LO
 - [DesignFromZero · Day 81 — Dynamic Island](https://dev48.in/design/day81-dynamic-island.html) — `day81-dynamic-island.html`
 - [DesignFromZero · Day 82 — Command palette](https://dev48.in/design/day82-raycast-palette.html) — `day82-raycast-palette.html`
 - [DesignFromZero · Day 83 — Presence Cursors](https://dev48.in/design/day83-presence-cursors.html) — `day83-presence-cursors.html`
+- [DesignFromZero · Day 84 — Menu Aim](https://dev48.in/design/day84-menu-aim.html) — `day84-menu-aim.html`
 
 ---
 Part of **Zero to Hero** — build something real from scratch, every day: https://dev48v.infy.uk

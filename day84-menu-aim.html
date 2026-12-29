@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DesignFromZero &middot; Day 84 &mdash; Menu Aim</title>
+<style>
+  :root { --ink:#0f172a; --sub:#475569; --line:#e2e8f0; --bg:#f8fafc; --accent:#0f766e; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"Inter",system-ui,sans-serif; margin:0; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1152px; margin:0 auto; padding:16px; }
+  @media (min-width:768px){ .wrap { padding:24px; } }
+  header { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+  .kicker { font-size:12px; font-weight:800; letter-spacing:.16em; color:var(--accent); margin:0 0 8px; }
+  h1 { font-size:19px; line-height:1.5; font-weight:900; margin:0 0 12px; }
+  @media (min-width:768px){ h1 { font-size:22px; } }
+  h2 { font-size:24px; font-weight:900; margin:0 0 8px; }
+  h3 { font-size:19px; font-weight:800; margin:20px 0 6px; }
+  p { line-height:1.6; margin:0 0 12px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tabs button { font:inherit; font-size:14px; font-weight:600; padding:8px 20px; border:0; border-radius:8px; background:#f1f5f9; cursor:pointer; }
+  .tabs button.tab-active { background:#0f172a; color:#fff; }
+  .hidden { display:none; }
+  .card { background:#fff; border-radius:16px; box-shadow:0 1px 3px rgba(15,23,42,.12); padding:20px; min-width:0; }
+  .stack > * + * { margin-top:20px; }
+  .grid2 { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:900px){ .grid2 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .lbl { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; margin:0 0 8px; }
+  .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; margin:0; }
+  .note { font-size:12.5px; color:#475569; margin:8px 0 0; line-height:1.55; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:11.5px; overflow-x:auto; line-height:1.35; margin:0; white-space:pre; }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:4px; font-size:.92em; }
+  .tblwrap { overflow-x:auto; }
+  table.num { border-collapse:collapse; width:100%; min-width:560px; }
+  table.num td, table.num th { padding:4px 9px; font-variant-numeric:tabular-nums; }
+  table.num th { font-size:11px; letter-spacing:.05em; color:#64748b; text-align:right; font-weight:700; }
+  table.num th:first-child, table.num td:first-child { text-align:left; }
+  table.num td { text-align:right; font-size:12.5px; border-top:1px solid var(--line); }
+  table.num td.txt { text-align:left; }
+  tr.here td { background:#f0fdfa; font-weight:700; }
+  tr.dim td { color:#94a3b8; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; }
+  .pill.good { background:#dcfce7; color:#166534; }
+  .pill.bad { background:#fee2e2; color:#991b1b; }
+  .ok { color:#166534; font-weight:800; }
+  .warn { color:#991b1b; font-weight:800; }
+  #selftest div { display:grid; grid-template-columns:52px 1fr; gap:8px; font-size:12.5px; padding:3px 0; border-top:1px solid var(--line); align-items:start; }
+  #selftest div span.m { grid-column:2; font-size:11.5px; color:#64748b; }
+  .ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
+  .ctl input[type=range] { flex:1; min-width:150px; }
+  .ctl input[type=number] { width:74px; font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:7px; }
+  .ctl button { font:inherit; font-size:13px; font-weight:700; padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  .synth { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:10px 14px; font-size:13px; line-height:1.55; margin:0 0 20px; }
+  fieldset { border:0; margin:0 0 12px; padding:0; display:flex; gap:6px 8px; flex-wrap:wrap; align-items:center; min-width:0; }
+  fieldset legend { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; padding:0; margin:0 0 6px; }
+  fieldset label { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  fieldset label:has(input:checked) { background:#f0fdfa; border-color:#0f766e; }
+  fieldset input { accent-color:#0f766e; margin:0; }
+  .ctl input[type=range] { accent-color:#0f766e; }
+  .ctl .lbl { min-width:118px; }
+  .ctl select { font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:100%; }
+  .ctl output { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; min-width:62px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #0f766e; outline-offset:2px; }
+  .look { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:960px){ .look { grid-template-columns:330px minmax(0,1fr); } }
+  .look .ctl { flex-wrap:nowrap; }
+  .look .ctl .lbl { min-width:98px; }
+  .look .ctl input[type=range] { min-width:60px; }
+  .stage { position:relative; height:452px; border:1px solid var(--line); border-radius:12px; overflow:hidden; touch-action:manipulation;
+           background:#fff linear-gradient(#f1f5f9 1px, transparent 1px) 0 0/100% 32px,
+                      linear-gradient(90deg,#f1f5f9 1px, transparent 1px) 0 0/32px 100%; }
+  .stage svg.over { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .mbtn { position:absolute; top:44px; height:36px; font:inherit; font-size:14px; font-weight:700; padding:0 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; }
+  .mlist { position:absolute; background:#fff; border-radius:8px; box-shadow:0 0 0 1px #cbd5e1, 0 8px 24px rgba(15,23,42,.14); outline:0; }
+  .mlist[hidden] { display:none; }
+  .mi { position:absolute; z-index:0; left:0; width:100%; display:flex; align-items:center; justify-content:space-between; padding:0 12px; font-size:14px; cursor:default; user-select:none; -webkit-user-select:none; white-space:nowrap; outline:0; }
+  .mi::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:6px; }   /* rounded paint, square target */
+  .mi:hover::before { background:#ccfbf1; }
+  .mi.on { color:#fff; }
+  .mi.on::before { background:#0f766e; }
+  .mi:focus-visible::before { box-shadow:inset 0 0 0 2px #0f172a; }
+  .mi i { font-style:normal; font-size:14px; line-height:1; }
+  .said { font-size:14px; font-weight:700; margin:10px 0 4px; min-height:1.5em; }
+  .quad { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:700px){ .quad { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .quad figure { margin:0; border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; }
+  .quad figcaption { font-size:13px; font-weight:800; margin:0 0 2px; }
+  .quad .v { font-size:12.5px; margin:0 0 6px; min-height:1.5em; }
+  .quad svg { display:block; width:100%; height:auto; }
+  .plot { position:relative; }
+  .plot svg { display:block; width:100%; }
+  .tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 12px rgba(15,23,42,.14); padding:6px 10px; font-size:12px; line-height:1.45; white-space:nowrap; }
+  .key { display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; margin:0 0 6px; }
+  .key span::before { content:""; display:inline-block; width:18px; height:0; border-top:3px solid var(--c); vertical-align:middle; margin-right:6px; }
+  h2 + .lbl { margin-top:14px; }
+  .tblwrap + .lbl { margin-top:16px; }
+  ul.plain { margin:0 0 4px; padding-left:20px; line-height:1.6; }
+  footer { border-top:1px solid var(--line); margin-top:28px; padding:18px 0 40px; font-size:13px; color:#475569; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">DESIGNFROMZERO &middot; DAY 84</p>
+    <h1>
+      Menu aim &mdash; the shortest way to a submenu runs across rows you do not
+      want, so the menu has to guess where you are going.
+    </h1>
+    <div class="tabs">
+      <button id="tabDemo" class="tab-active" onclick="showTab('demo')">Look</button>
+      <button id="tabUnd" onclick="showTab('und')">Understand</button>
+      <button id="tabBuild" onclick="showTab('build')">Build</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<p class="synth">
+  <b>Every measurement on this page comes from synthetic pointer paths, not from
+  people.</b> A seeded generator (seed 20260084) draws 400 paths for each cell of
+  each table, and its assumptions are listed in Understand, step 2. The numbers
+  compare menu policies with each other under those assumptions. They are not a
+  user study. The menu in the first box is the exception: there the pointer is yours.
+</p>
+
+<section id="demo" class="stack">
+  <div class="card">
+    <h2>Aim at the submenu</h2>
+    <div class="look"><div>
+    <p>
+      Share is open. Move from the word Share diagonally down to the last row of
+      its submenu and see whether it survives the trip. Then switch the policy
+      and do it again. The shaded triangle is what the menu is thinking: while
+      the pointer keeps moving into it, the rows underneath are ignored.
+    </p>
+    <fieldset>
+      <legend>WHEN THE POINTER CROSSES ANOTHER ROW</legend>
+      <label><input type="radio" name="pol" value="naive" /> Switch at once</label>
+      <label><input type="radio" name="pol" value="delay" /> Fixed delay</label>
+      <label><input type="radio" name="pol" value="triangle" /> Safe triangle</label>
+      <label><input type="radio" name="pol" value="timeout" checked /> Triangle + timeout</label>
+    </fieldset>
+    <fieldset>
+      <legend>SUBMENU</legend>
+      <label><input type="radio" name="lay" value="right" checked /> Opens right</label>
+      <label><input type="radio" name="lay" value="left" /> Opens left</label>
+      <label><input type="radio" name="lay" value="tall" /> Taller than the menu</label>
+    </fieldset>
+    <div class="ctl">
+      <label class="lbl" style="margin:0" for="cDelay">FIXED DELAY</label>
+      <input type="range" id="cDelay" min="0" max="1000" step="50" value="300" />
+      <output id="nDelay">300 ms</output>
+    </div>
+    <div class="ctl">
+      <label class="lbl" style="margin:0" for="cStall">TIMEOUT</label>
+      <input type="range" id="cStall" min="50" max="1000" step="50" value="300" />
+      <output id="nStall">300 ms</output>
+    </div>
+    <div class="ctl">
+      <label class="lbl" style="margin:0" for="cTol">WIDEN BY</label>
+      <input type="range" id="cTol" min="0" max="75" step="5" value="0" />
+      <output id="nTol">0 px</output>
+    </div>
+    </div><div>
+    <div class="stage" id="stage">
+      <button type="button" class="mbtn" id="mBtn" aria-haspopup="menu" aria-expanded="true" aria-controls="mMain">File</button>
+      <div id="mRoot"></div>
+      <svg class="over" id="over" aria-hidden="true"></svg>
+    </div>
+    <p class="said" id="said">Move the pointer over the menu.</p>
+    <p class="note" style="margin:0 0 8px" role="status" id="ran"></p>
+    <div class="tblwrap"><table class="num" id="tLog"></table></div>
+    </div></div>
+    <p class="note">
+      Keyboard: focus File and press Enter or Down. Arrow keys move, Right opens a
+      submenu, Left or Escape closes it, Home and End jump, a letter finds a row,
+      Enter chooses. Touch: tap a row to open or close its submenu. Neither of them
+      ever consults the triangle. Click an empty part of the box to close the menu.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>One path, four policies</h2>
+    <p>
+      The same synthetic path is played through all four policies at once, at half
+      speed. The ring marks the row this imaginary user wants. The grey line is
+      the path still to come.
+    </p>
+    <div class="ctl">
+      <select id="rScen" aria-label="Kind of movement"></select>
+      <select id="rKind" aria-label="What the user wants">
+        <option value="sub">wants a row in the submenu</option>
+        <option value="sibling">wants another row of the menu</option>
+      </select>
+    </div>
+    <div class="ctl">
+      <button type="button" id="rPlay">Play</button>
+      <button type="button" id="rNext">Next path</button>
+      <button type="button" id="rDiff">Next path where they disagree</button>
+      <span class="note" style="margin:0" id="rInfo"></span>
+    </div>
+    <div class="ctl">
+      <input type="range" id="rScrub" min="0" max="1000" step="1" value="375" aria-label="Position in the replay" />
+      <output id="rTime"></output>
+    </div>
+    <div class="quad" id="quad"></div>
+    <p class="note">
+      Delay and timeout are both 300 ms here, whatever the sliders above say, so the
+      replay matches the tables.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>The scores</h2>
+    <p class="lbl">THE USER WANTS THE SUBMENU: HOW OFTEN IT CLOSES OR CHANGES ON THE WAY</p>
+    <div class="tblwrap"><table class="num" id="tLost"></table></div>
+    <p class="lbl">THE SAME PATHS: HOW OFTEN IT IS STILL OPEN WHEN THE POINTER ARRIVES</p>
+    <div class="tblwrap"><table class="num" id="tOpen"></table></div>
+    <p class="lbl">THE SAME PATHS: HOW OFTEN THE POINTER ENDS UP ON A DIFFERENT ROW'S SUBMENU</p>
+    <div class="tblwrap"><table class="num" id="tWrongMenu"></table></div>
+    <p class="lbl">THE USER WANTS ANOTHER ROW: AVERAGE WAIT, AND HOW OFTEN IT NEVER OPENS</p>
+    <div class="tblwrap"><table class="num" id="tWait"></table></div>
+    <p class="note">
+      400 synthetic paths per cell, delay and timeout both 300 ms. The wait is
+      counted from the moment the pointer is on the wanted row to stay. A path that
+      never gets its row within 1,500 ms of coming to rest counts as stuck and is left out
+      of the average. With 400 paths, a share near 10% is good to about 3 points either way: over ten
+      other seeds the triangle's ordinary-speed loss ran from
+      <b data-v="seeds.normal.triangle">8.5% to 14.3%</b> and the delay's from <b data-v="seeds.normal.delay">0.0% to 0.5%</b>.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Self-check</h2>
+    <p class="note" style="margin:0 0 10px">
+      Running in your browser now, against the same engine that drives the menu
+      above and every table on this page.
+    </p>
+    <div id="selftest"></div>
+  </div>
+</section>
+
+<section id="und" class="stack hidden">
+
+  <div class="card">
+    <h2>Step 1 &mdash; the shortest path crosses rows you do not want</h2>
+    <p>
+      Hover Share and its submenu opens to the right. The row you want is lower
+      down in that submenu, so your hand draws the straight line, and the straight
+      line cuts across Export and Move to. The simplest menu says whichever row is
+      under the pointer is the active one, so it obeys each of those crossings.
+      On ordinary paths that policy loses the submenu
+      <b data-v="wr.normal.naive">75.8%</b> of the time. In <b data-v="wm.normal.naive">36.0%</b>
+      of all paths the pointer still lands on a submenu, but it belongs to another
+      row, which is worse than landing on nothing because the click does something
+      you did not ask for.
+    </p>
+    <div class="tblwrap"><table class="num" id="tCross"></table></div>
+    <p class="note">
+      Rows crossed are the other rows of the parent menu that the path touches
+      before it reaches the submenu.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 &mdash; where these paths come from</h2>
+    <p>
+      I did not record anyone, so you should know exactly what I assumed. Each path
+      starts at a random spot on a row with a submenu and aims at a random row,
+      either in the submenu or in the parent menu. Progress along the line follows
+      the minimum-jerk curve, which starts and stops gently. The time it takes grows
+      with the logarithm of distance over row height, the shape Fitts's law has, with
+      constants I picked. On top of that I add a sideways bow and a small
+      hand tremor. Positions are sampled every 16 ms and rounded to whole pixels, and a
+      sample that did not move is dropped, because a browser sends no event for a still
+      mouse.
+    </p>
+    <div class="tblwrap"><table class="num" id="tGen"></table></div>
+    <p class="note">
+      Change these assumptions and the numbers change. Steps 7 and 8 show how much
+      for the two that matter most: how curved the path is, and how far the hand
+      drifts sideways.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 3 &mdash; a plain delay protects better than its reputation</h2>
+    <p>
+      The oldest fix is to wait. A row has to stay under the pointer for a fixed
+      time before it takes over, and moving to another row starts the wait again.
+      I expected this to lose to the triangle on every count, and on ordinary
+      paths it does not. With 300 ms it lost <b data-v="wr.normal.delay">0.3%</b> of
+      submenus against <b data-v="wr.normal.triangle">12.0%</b> for the triangle, because an
+      ordinary diagonal rarely spends that long over one row: even a 200 ms delay
+      loses only <b data-v="wr.normal.delay@delay=200">2.5%</b>. The price is on the
+      other side: every time you really did want another row, you wait the full
+      <b data-v="me.normal.delay">300 ms</b>, and a menu that answers late feels broken even
+      when it is right.
+    </p>
+    <div class="tblwrap"><table class="num" id="tDelay"></table></div>
+    <p class="note">
+      Ordinary speed. This is the kind version of the policy: it only waits while a
+      submenu is open, so the first hover is always instant.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 4 &mdash; the triangle asks where you are heading</h2>
+    <p>
+      A delay looks at how long you have been on a row. The triangle looks at where
+      you are going. Take the place the pointer just came from as one corner, and
+      the two near corners of the open submenu as the other two. Any straight line
+      from the first corner into the submenu stays inside that triangle until it
+      arrives. So if the pointer has just moved into the triangle it may well be on its way,
+      and the row under it is ignored; if it has moved out, the row gets the
+      highlight at once with no wait. The test is three sign checks: for each edge, which side is
+      the point on.
+    </p>
+    <div class="tblwrap"><table class="num" id="tSigns"></table></div>
+    <p class="note">
+      Share is open to the right and the pointer was at (110, 112) a moment ago. The
+      three columns are twice the signed area of the triangle each edge makes with
+      the new position. All one sign, or zero, means inside.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 5 &mdash; the corner you start from matters most</h2>
+    <p>
+      The simplest choice for the first corner is the previous mouse position.
+      That works for a fast pointer and falls apart for a slow one. Between two
+      samples a slow pointer often moves a single pixel, and a single pixel has only eight
+      directions, so a gentle diagonal arrives as steps to the right mixed with
+      steps straight down. Every step straight down points away from the submenu.
+      With the previous sample as the corner, slow paths lose the submenu
+      <b data-v="wr.slow.triangle@apex=lag">39.8%</b> of the time; with the newest position at
+      least 8 px back it is <b data-v="wr.slow.triangle">15.3%</b>. At ordinary speed the two are
+      close, <b data-v="wr.normal.triangle@apex=lag">11.3%</b> and
+      <b data-v="wr.normal.triangle">12.0%</b>, which is why the problem is easy to miss on your
+      own mouse.
+    </p>
+    <div class="tblwrap"><table class="num" id="tApex"></table></div>
+    <p class="note">
+      Pure triangle, no timeout. The 8 px rule is what the demo and all other
+      tables use. It is not free: it leaves more paths stuck than the previous
+      sample does.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 6 &mdash; what each millisecond of waiting buys</h2>
+    <p>
+      Both waiting policies have one dial, so put them on the same axes and turn it.
+      Left is better because people who want another row wait less; down is better because fewer submenus are lost.
+      The delay walks right as it improves, since everybody pays. The triangle with a
+      timeout stays near the left edge, since <b data-v="in.normal.timeout">92.3%</b> of
+      the paths to another row pay nothing at all. At ordinary speed the delay ends
+      lower. Pick slow pointer and the order flips: a 300 ms delay loses
+      <b data-v="wr.slow.delay">60.3%</b> and the triangle <b data-v="wr.slow.timeout">15.3%</b>.
+      Neither line is below and left of the other everywhere, so this is a choice and not a win.
+    </p>
+    <div class="ctl">
+      <select id="cScen" aria-label="Kind of movement in the chart"></select>
+    </div>
+    <p class="lbl" id="plotTitle"></p>
+    <div class="key"><span style="--c:#c2410c">Fixed delay</span><span style="--c:#0d9488">Triangle + timeout</span></div>
+    <div class="plot" id="plot"></div>
+    <div class="tblwrap" style="margin-top:10px"><table class="num" id="tTrade"></table></div>
+    <p class="note">
+      Synthetic paths, 400 per point and per axis. Both lines start at the same place: a wait of
+      zero is the switch-at-once policy. The pure triangle has no point here,
+      because some of its paths never get their row and an average would hide them.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 7 &mdash; a curve breaks it, and then it guards the wrong menu</h2>
+    <p>
+      The promise in step 4 was about straight lines. Swing wide and the pointer
+      leaves the triangle, and leaving means an instant switch. On my curved paths,
+      which bow by 15% to 29% of their length and overshoot, the triangle loses
+      <b data-v="wr.curve.triangle">81.8%</b>, hardly better than the
+      <b data-v="wr.curve.naive">87.8%</b> of switching at once. What happens next surprised me. Once the
+      wrong row is active, the triangle starts protecting that row's submenu, so
+      the menu cannot recover: <b data-v="wm.curve.triangle">46.3%</b> of curved paths end on
+      another row's submenu, against <b data-v="wm.curve.naive">24.0%</b> with no protection
+      at all. A 300 ms delay barely notices the curve.
+    </p>
+    <div class="tblwrap"><table class="num" id="tBow"></table></div>
+    <p class="note">
+      This is also the assumption that decides step 3. If the paths were straight
+      lines the triangle would lose <b data-v="wr.normal.triangle#bow=0">0.0%</b> and the delay
+      would have nothing over it.
+    </p>
+    <p class="lbl" style="margin-top:16px">STRETCHING THE TRIANGLE ABOVE AND BELOW THE SUBMENU</p>
+    <div class="tblwrap"><table class="num" id="tTol"></table></div>
+    <p class="note">
+      A wider base is the usual repair. It helps ordinary paths a lot, curved ones
+      only a little, and it traps more paths that wanted a row (step 8).
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 8 &mdash; the row you want can be inside the triangle</h2>
+    <p>
+      Moving down to the next row, nobody moves perfectly straight down. Drift a
+      little towards the submenu and the menu cannot tell you apart from someone
+      heading for it, because at that moment there is no difference. With no
+      timeout, the pointer comes to rest on Export, no more events arrive, and
+      Share stays open for good: that is <b data-v="st.normal.triangle">6.3%</b> of ordinary
+      paths, and <b data-v="st.tall.triangle">14.0%</b> with a tall submenu, whose triangle covers more of the menu. My
+      generator drifts equally in both directions. If a real hand drifts 40 px
+      towards the submenu on average, it becomes
+      <b data-v="st.normal.triangle#driftMean=40">18.5%</b>. A click always works, so the row
+      is reachable, but the menu looks frozen until then.
+    </p>
+    <div class="tblwrap"><table class="num" id="tDrift"></table></div>
+    <p class="note">
+      Stuck means the wanted row was still not active 1,500 ms after the pointer
+      came to rest on it.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 9 &mdash; the timeout frees the stuck and punishes the hesitant</h2>
+    <p>
+      So add a clock. While the triangle is ignoring a row, start a timer, and
+      restart it on every move that stays inside. If the pointer stops making
+      progress for that long, the row under it wins. No path is stuck any more, and on
+      paths without a pause it loses no more submenus than before. But a person who stops halfway to read
+      the submenu is also a pointer that stopped. With pauses of 150 to 750 ms, a
+      300 ms timeout loses <b data-v="wr.pause.timeout">42.3%</b> of submenus where the pure
+      triangle loses <b data-v="wr.pause.triangle">11.3%</b>. Raising it to 700 ms brings that down to
+      <b data-v="wr.pause.timeout@stall=700">17.0%</b>, and the average wait for another row only
+      goes from <b data-v="me.normal.timeout">29 ms</b> to
+      <b data-v="me.normal.timeout@stall=700">54 ms</b>, since few paths ever meet the timer. The few that
+      do wait longer than the number on the dial, up to
+      <b data-v="mx.normal.timeout">572 ms</b> at 300 ms, because every small movement restarts it.
+    </p>
+    <div class="tblwrap"><table class="num" id="tStall"></table></div>
+    <p class="note">
+      The pause length is my assumption, uniform between 150 and 750 ms. The timeout that
+      suits your users depends on how long they really hesitate, which this page cannot tell you.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 10 &mdash; opening left, and opening tall</h2>
+    <p>
+      Near the right edge of the screen the submenu has to open to the left. Nothing
+      in the test changes as long as the base is the edge nearest the parent; use the far
+      edge by mistake and the triangle is narrower exactly where it is needed, over the
+      parent menu. Left and right then score within sampling noise of each other. A submenu
+      taller than its parent is different. Its corners are further apart, so the
+      triangle opens wider, and it loses fewer submenus,
+      <b data-v="wr.tall.triangle">7.3%</b> against <b data-v="wr.normal.triangle">12.0%</b>, and leaves
+      more paths stuck, <b data-v="st.tall.triangle">14.0%</b> against
+      <b data-v="st.normal.triangle">6.3%</b>. The same shape causes both.
+    </p>
+    <div class="tblwrap"><table class="num" id="tShape"></table></div>
+    <p class="note">
+      The angle is measured at (110, 112), the middle of the Share row, between the
+      two corners of the submenu.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 11 &mdash; the keyboard and the finger never ask</h2>
+    <p>
+      All of this is a guess about a moving mouse, and it has no business
+      touching anyone else. An arrow key says exactly which row, so it acts at once
+      and cancels whatever the pointer had pending. Without that, a timer started
+      by the mouse can move the highlight a moment after you pressed Down. A
+      mouse that is only resting on the menu must not take the highlight back
+      either, so after a key press it has to travel more than 4 px first. A finger has no
+      hover at all: a tap opens the submenu, another tap closes it. The right arrow
+      still opens a submenu that appears on the left, because the key follows the
+      reading direction and not the picture.
+    </p>
+    <div class="tblwrap"><table class="num" id="tWho"></table></div>
+    <p class="note">
+      Each row was run through the engine just now, with a row held by the triangle and
+      its timer running when the event arrives.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>What this page does not cover</h2>
+    <ul class="plain">
+      <li>Real people. No path here was recorded, and I have no data on how often real users curve, pause or drift.</li>
+      <li>A third menu level, right-to-left layouts, scrolling menus, and magnified or zoomed input.</li>
+      <li>Mixed designs, such as a short grace period after leaving the triangle. It looks promising next to these numbers, but I did not measure it.</li>
+      <li>Missed or merged pointer events on a busy page. The generator delivers one position every 16 ms without fail.</li>
+    </ul>
+  </div>
+
+</section>
+
+<section id="build" class="stack hidden">
+  <div class="card">
+    <h2>1. Put the menu in numbers</h2>
+    <p>
+      Every decision starts with which row the pointer is on, so I keep the layout as plain
+      integers and compute the answer. Boxes are half-open, so a point on a shared
+      edge belongs to exactly one row. The self-check compares these boxes
+      with where the browser really drew the rows.
+    </p>
+    <pre id="code1"></pre>
+  </div>
+  <div class="card">
+    <h2>2. Ask which side, three times</h2>
+    <p>
+      <code>cross</code> tells you which side of a line a point is on.
+      <code>inTriangle</code> says the three answers must not disagree. Because it
+      never asks which way round the corners go, the same function works for a submenu on
+      either side.
+    </p>
+    <pre id="code2"></pre>
+  </div>
+  <div class="card">
+    <h2>3. Remember where the pointer came from</h2>
+    <p>
+      Three ways to choose the first corner, kept side by side so step 5 could
+      measure them. The one in use is <code>reach</code>: walk back until you find a
+      position at least 8 px away.
+    </p>
+    <pre id="code3"></pre>
+  </div>
+  <div class="card">
+    <h2>4. One function decides</h2>
+    <p>
+      All four policies live in one function, so they differ only in the lines
+      that matter. Read it top to bottom: did anything move, is the keyboard in charge, what is under the
+      pointer, is there anything to protect, and only then the policy.
+    </p>
+    <pre id="code4"></pre>
+  </div>
+  <div class="card">
+    <h2>5. One timer, owned by the state</h2>
+    <p>
+      The engine never starts a timer. It writes down which row is waiting and when
+      it is due. The page keeps a single <code>setTimeout</code> in step with that note, so a
+      cancelled wait cannot fire later.
+    </p>
+    <pre id="code5"></pre>
+  </div>
+  <div class="card">
+    <h2>6. Feed it real pointer events</h2>
+    <p>
+      Listen to <code>pointermove</code>, not to <code>mouseover</code>. In the Chromium
+      I tested, scrolling the page under a still mouse fires <code>mouseover</code> and
+      no <code>pointermove</code>, so a menu built on the first one changes rows while
+      your hand is resting. Comparing coordinates is a second lock on the same door.
+      Touch is turned away, and a press skips every policy.
+    </p>
+    <pre id="code6"></pre>
+  </div>
+  <div class="card">
+    <h2>7. Give the keyboard its own way in</h2>
+    <p>
+      <code>key</code> takes no policy, so it cannot be slowed down by one. Its first
+      line throws away anything the pointer had pending. The roles below are the ones
+      the ARIA menu pattern asks for, and real focus moves with the highlight.
+    </p>
+    <pre id="code7"></pre>
+    <p class="lbl" style="margin-top:14px">THE MARKUP IT PRODUCES, COPIED FROM THE LIVE MENU</p>
+    <pre id="code7b"></pre>
+  </div>
+  <div class="card">
+    <h2>8. Score it before you believe it</h2>
+    <p>
+      A path is a list of times and positions, and the state machine is a function of that
+      list, so a replay needs no browser and no waiting. This is the function behind every
+      number on the page.
+    </p>
+    <pre id="code8"></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">
+      DesignFromZero &middot; Day 84 &middot; Menu aim. Related days:
+      <a href="day24-dropdown-menu.html">the dropdown</a>,
+      <a href="day29-context-menu.html">the context menu</a>,
+      <a href="day80-roving-tabindex.html">roving tabindex</a>.
+    </p>
+  </div>
+</footer>
+</div>
+
+<script>
+// ===== ENGINE:BEGIN =====
+// ======================================================================
+// Hover intent for a two-level menu - the "safe triangle".
+//
+// Five parts, none of which touch a screen:
+//
+//   1. LAYOUT    where the rows and the submenu are, as plain integers
+//   2. GEOMETRY  which row is under a point, and is a point in a triangle
+//   3. AIM       a state machine fed (time, x, y); it decides which row is
+//                active under one of four policies
+//   4. KEYS      the keyboard half of the same state, which never asks AIM
+//   5. PATHS     a seeded generator of synthetic pointer paths, and the
+//                replay that scores every policy on them
+//
+// Coordinates are pixels with the parent menu's top-left corner at (0, 0).
+// ======================================================================
+const ENGINE = (() => {
+
+  // ------------------------------------------------------------ the menu
+  const MENU = [
+    { label: "New", sub: ["Document", "Folder", "Board", "Form", "Drawing", "Slide deck",
+      "Spreadsheet", "Calendar", "Checklist", "Wiki page", "Database", "Template", "Shortcut"] },
+    { label: "Open recent", sub: ["Q3 budget", "Launch plan", "Team photo", "Invoice 118", "Site map",
+      "Reading list", "Packing list", "Floor plan", "Course notes", "Recipe book", "Logo draft",
+      "Price sheet", "Clear history"] },
+    { label: "Rename", sub: null },
+    { label: "Share", sub: ["Copy link", "Email", "Invite people", "Embed", "Print", "Present",
+      "QR code", "Export link", "Post to chat", "Transfer", "Make public", "Audit access", "Stop sharing"] },
+    { label: "Export", sub: ["PDF", "PNG", "SVG", "CSV", "JSON", "Markdown", "HTML", "Plain text",
+      "EPUB", "XML", "ZIP archive", "TIFF", "Web page"] },
+    { label: "Move to", sub: ["Inbox", "Projects", "Archive", "Clients", "Drafts", "Finance",
+      "Holidays", "Music", "Photos", "Research", "School", "Travel", "Bin"] },
+    { label: "Duplicate", sub: null },
+    { label: "Delete", sub: null }
+  ];
+
+  // ------------------------------------------------------------- layouts
+  // right  the submenu opens to the right, its top level with its row
+  // left   the mirror image, for a menu near the right edge of the screen
+  // tall   thirteen rows, centred on the parent, so it sticks out above and below
+  const BASE_LAYOUT = { side: "right", parentW: 220, subW: 200, rowH: 32, gap: 4, subRows: 5, tall: false };
+
+  function makeLayout(name, over) {
+    const L = Object.assign({}, BASE_LAYOUT, over || {});
+    L.name = name || "right";
+    if (name === "left") L.side = "left";
+    if (name === "tall") { L.tall = true; L.subRows = 13; }
+    L.rows = MENU.length;
+    L.parentH = L.rows * L.rowH;
+    L.subH = L.subRows * L.rowH;
+    return L;
+  }
+
+  function hasSub(i) { return i !== null && i >= 0 && i < MENU.length && MENU[i].sub !== null; }
+
+  // The box a row's submenu occupies when it is open.
+  function subRect(L, i) {
+    const x = L.side === "right" ? L.parentW + L.gap : -L.gap - L.subW;
+    const y = L.tall ? Math.round((L.parentH - L.subH) / 2) : i * L.rowH;
+    return { x: x, y: y, w: L.subW, h: L.subH };
+  }
+
+  // Which thing is under the point? Boxes are half-open: a point on the
+  // shared edge of two rows belongs to the lower one, never to both.
+  function hit(L, openIndex, x, y) {
+    if (x >= 0 && x < L.parentW && y >= 0 && y < L.parentH) {
+      return { zone: "parent", index: Math.floor(y / L.rowH) };
+    }
+    if (openIndex !== null) {
+      const r = subRect(L, openIndex);
+      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
+        return { zone: "sub", index: Math.floor((y - r.y) / L.rowH) };
+      }
+    }
+    return { zone: "none", index: -1 };
+  }
+
+  // -------------------------------------------------------- the triangle
+  // Twice the signed area of a-b-p. Its sign says which side of the line
+  // a->b the point p is on.
+  function cross(ax, ay, bx, by, px, py) {
+    return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+  }
+
+  // Inside means "never on two different sides": the three signs may not
+  // disagree. Zero counts as inside, so the edges belong to the triangle.
+  // It does not care which way round the corners were given, which is what
+  // lets one function serve a submenu on the left and on the right.
+  function inTriangle(px, py, a, b, c) {
+    const d1 = cross(a.x, a.y, b.x, b.y, px, py);
+    const d2 = cross(b.x, b.y, c.x, c.y, px, py);
+    const d3 = cross(c.x, c.y, a.x, a.y, px, py);
+    const neg = d1 < 0 || d2 < 0 || d3 < 0;
+    const pos = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(neg && pos);
+  }
+
+  // The base of the triangle is the edge of the submenu NEAREST the parent,
+  // stretched by `tol` pixels at each end.
+  function baseCorners(L, i, tol) {
+    const r = subRect(L, i);
+    const x = L.side === "right" ? r.x : r.x + r.w;
+    return [{ x: x, y: r.y - tol }, { x: x, y: r.y + r.h + tol }];
+  }
+
+  // ------------------------------------------------------------- the aim
+  const POLICIES = ["naive", "delay", "triangle", "timeout"];
+  const AIM = {
+    delay: 300,      // fixed-delay policy: a row must be hovered this long
+    stall: 300,      // triangle + timeout: held this long with no progress
+    apex: "reach",   // where the triangle starts; see apexOf()
+    reach: 8,        // px of travel the apex trails behind the pointer
+    lag: 1,          // samples behind, for the "lag" apex only
+    tol: 0,          // px added above and below the submenu
+    slop: 4          // px the mouse must move to take over from the keyboard
+  };
+  const TRAIL = 64;
+
+  function makeState(over) {
+    return Object.assign({
+      active: null,       // the highlighted parent row, or null
+      expanded: false,    // is the active row's submenu open?
+      level: 0,           // keyboard level: 0 parent menu, 1 submenu
+      sub: -1,            // highlighted submenu row, or -1
+      x: null, y: null,   // last pointer position
+      trail: [],          // earlier positions, oldest first
+      armed: null,        // { index, at } - a switch that is waiting
+      held: null,         // row under the pointer that the triangle is ignoring
+      exit: null,         // where the pointer last was on the active row
+      mode: "pointer"     // which device spoke last
+    }, over || {});
+  }
+
+  function switchTo(s, i, t, why, log) {
+    if (s.active === i && s.expanded === hasSub(i)) return;
+    if (log) log.push({ t: t, from: s.active, to: i, why: why });
+    s.active = i;
+    s.expanded = hasSub(i);
+    s.level = 0; s.sub = -1;
+    s.armed = null; s.held = null;
+    s.exit = { x: s.x, y: s.y };
+  }
+
+  // Where did the pointer come from? Three answers, compared in the tables.
+  //   lag     the position `lag` samples ago - the simplest choice
+  //   reach   the newest position at least `reach` px away from here
+  //   exit    the last position on the active row, then fixed
+  function apexOf(s, o) {
+    if (o.apex === "exit") return s.exit;
+    const n = s.trail.length;
+    if (n === 0) return null;
+    if (o.apex === "lag") return s.trail[Math.max(0, n - o.lag)];
+    for (let i = n - 1; i >= 0; i--) {
+      const dx = s.trail[i].x - s.x, dy = s.trail[i].y - s.y;
+      if (dx * dx + dy * dy >= o.reach * o.reach) return s.trail[i];
+    }
+    return s.trail[0];
+  }
+
+  // Fire a waiting switch whose time has come. The page calls this from one
+  // setTimeout; the replay calls it before every event.
+  function tick(s, t, log) {
+    if (s.armed && t >= s.armed.at) {
+      switchTo(s, s.armed.index, s.armed.at, "timer", log);
+    }
+    return s;
+  }
+
+  function move(L, policy, o, s, t, x, y, log) {
+    tick(s, t, log);
+    if (x === s.x && y === s.y) return s;             // nothing moved: not evidence
+    if (s.mode === "keys") {                          // a nudge is not a takeover
+      if (s.x !== null) {
+        const dx = x - s.x, dy = y - s.y;
+        if (dx * dx + dy * dy <= o.slop * o.slop) return s;
+      }
+      s.mode = "pointer"; s.trail = []; s.exit = null;
+    }
+    if (s.x !== null) {
+      s.trail.push({ x: s.x, y: s.y });
+      if (s.trail.length > TRAIL) s.trail.shift();
+    }
+    s.x = x; s.y = y;
+
+    const open = s.expanded ? s.active : null;
+    const h = hit(L, open, x, y);
+    if (h.zone !== "parent") {                        // on the submenu, or on nothing
+      s.armed = null; s.held = null;
+      if (h.zone === "sub") { s.level = 1; s.sub = h.index; }
+      return s;
+    }
+    if (h.index === s.active) {                       // home again: cancel everything
+      s.armed = null; s.held = null;
+      s.level = 0; s.sub = -1;
+      s.exit = { x: x, y: y };
+      if (!s.expanded && hasSub(h.index)) switchTo(s, h.index, t, "enter", log);
+      return s;
+    }
+    if (open === null || policy === "naive") {        // no open submenu to protect
+      switchTo(s, h.index, t, "enter", log);
+      return s;
+    }
+    if (policy === "delay") {
+      s.held = h.index;
+      if (!s.armed || s.armed.index !== h.index) s.armed = { index: h.index, at: t + o.delay };
+      return s;
+    }
+    const a = apexOf(s, o), c = baseCorners(L, open, o.tol);
+    if (a === null || !inTriangle(x, y, a, c[0], c[1])) {
+      switchTo(s, h.index, t, "outside", log);
+      return s;
+    }
+    s.held = h.index;                                 // heading for the submenu: wait
+    s.armed = policy === "timeout" ? { index: h.index, at: t + o.stall } : null;
+    return s;
+  }
+
+  // The pointer left the whole area. Nothing it was waiting for still counts.
+  function leave(s) { s.armed = null; s.held = null; s.trail = []; return s; }
+
+  // A press is an answer, not a hint, so it skips every policy. It takes the
+  // row that was pressed, not coordinates: a screen reader's click has none.
+  // Only touch may toggle. With a mouse the row is already open from hovering,
+  // so a click that toggled would shut the menu the person just asked for.
+  function press(s, t, h, touch, log) {
+    s.armed = null; s.held = null; s.trail = [];
+    s.mode = touch ? "touch" : "pointer";
+    if (h.zone === "sub") return MENU[s.active].label + " > " + MENU[s.active].sub[h.index];
+    if (h.zone !== "parent") return null;
+    if (touch && s.active === h.index && s.expanded) { s.expanded = false; return null; }
+    switchTo(s, h.index, t, "press", log);
+    return hasSub(h.index) ? null : MENU[h.index].label;
+  }
+
+  // ------------------------------------------------------------ the keys
+  // No policy argument, on purpose: the keyboard never waits for the mouse.
+  // Any key also throws away whatever the pointer had pending.
+  function key(L, s, k, t, log) {
+    s.armed = null; s.held = null; s.trail = []; s.exit = null; s.mode = "keys";
+    const out = { handled: true, command: null, close: false };
+    const inSub = s.level === 1 && s.expanded;
+    const list = inSub ? MENU[s.active].sub.slice(0, L.subRows) : MENU.map((m) => m.label);
+    const n = list.length;
+    const cur = inSub ? s.sub : (s.active === null ? -1 : s.active);
+    const go = (i) => {
+      if (inSub) { s.sub = i; return; }
+      if (log && s.active !== i) log.push({ t: t, from: s.active, to: i, why: "key" });
+      s.active = i; s.expanded = false; s.level = 0; s.sub = -1;
+    };
+    if (k === "ArrowDown") go(cur < 0 ? 0 : (cur + 1) % n);
+    else if (k === "ArrowUp") go(cur < 0 ? n - 1 : (cur + n - 1) % n);
+    else if (k === "Home") go(0);
+    else if (k === "End") go(n - 1);
+    else if (k === "ArrowRight" || k === "Enter" || k === " ") {
+      if (inSub) {
+        if (k !== "ArrowRight") out.command = MENU[s.active].label + " > " + list[s.sub];
+      } else if (hasSub(s.active)) {
+        s.expanded = true; s.level = 1; s.sub = 0;
+      } else if (k !== "ArrowRight" && s.active !== null) out.command = MENU[s.active].label;
+    } else if (k === "ArrowLeft" || k === "Escape") {
+      if (inSub) { s.expanded = false; s.level = 0; s.sub = -1; }
+      else if (k === "Escape") out.close = true;
+    } else if (k === "Tab") { out.close = true; out.handled = false; }
+    else if (k.length === 1 && /\S/.test(k)) {
+      const c = k.toLowerCase();
+      for (let d = 1; d <= n; d++) {
+        const i = (Math.max(cur, -1) + d) % n;
+        if (list[i].charAt(0).toLowerCase() === c) { go(i); break; }
+      }
+    } else out.handled = false;
+    return out;
+  }
+
+  // ------------------------------------------------------ synthetic paths
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), 1 | t);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(rnd) {
+    return Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  }
+
+  const GEN = {
+    seed: 20260084, n: 400, step: 16,
+    a: 150, b: 120,        // movement time = a + b * log2(distance / rowHeight + 1)
+    spread: 0.15,          // log-normal spread of that time
+    bow: 0.06,             // sideways bow, as a share of the distance (one sigma)
+    tremor: 0.6,           // px of hand noise, correlated from sample to sample
+    drift: 40,             // px of sideways drift when heading for a sibling (one sigma)
+    driftMean: 0,          // px, positive = towards the submenu
+    dwell: 1500            // ms the pointer rests on the target afterwards
+  };
+
+  // slow: time multiplier. bow, over: shares of the distance. pause: ms, uniform.
+  const SCENARIOS = [
+    { id: "normal",    name: "Ordinary speed",           layout: "right" },
+    { id: "slow",      name: "Slow pointer (5x)",        layout: "right", slow: 5 },
+    { id: "curve",     name: "Curved, overshooting",     layout: "right", bow: 0.22, over: 0.12 },
+    { id: "pause",     name: "Pauses on the way",        layout: "right", pause: [150, 750] },
+    { id: "left",      name: "Submenu opens left",       layout: "left" },
+    { id: "tall",      name: "Submenu taller than menu", layout: "tall" }
+  ];
+
+  // Minimum-jerk progress: starts and ends at rest, fastest in the middle.
+  function minJerk(u) { return u * u * u * (10 + u * (-15 + 6 * u)); }
+
+  // One path. `kind` is what the imaginary user wants: "sub" (a row of the
+  // open submenu) or "sibling" (another row of the parent menu).
+  function makePath(sc, kind, k, gen) {
+    const g = Object.assign({}, GEN, gen || {});
+    const L = makeLayout(sc.layout);
+    const scIndex = SCENARIOS.findIndex((q) => q.id === sc.id);
+    const rnd = mulberry32((g.seed + 7919 * k + 104729 * (kind === "sub" ? 0 : 1) + 1299709 * scIndex) >>> 0);
+    const parents = [];
+    for (let i = 0; i < MENU.length; i++) if (hasSub(i)) parents.push(i);
+    const from = parents[Math.floor(rnd() * parents.length)];
+    const mirror = L.side === "left" ? -1 : 1;
+    const depth = (d) => (mirror === 1 ? d : L.parentW - d);   // px measured towards the submenu
+    const d0 = 30 + rnd() * 130;
+    const p0 = { x: depth(d0), y: from * L.rowH + 6 + rnd() * (L.rowH - 12) };
+    let p1, want;
+    if (kind === "sub") {
+      const r = subRect(L, from);
+      want = Math.floor(rnd() * L.subRows);
+      const inx = 20 + rnd() * 100;
+      p1 = { x: mirror === 1 ? r.x + inx : r.x + r.w - inx, y: r.y + want * L.rowH + 6 + rnd() * (L.rowH - 12) };
+    } else {
+      do { want = from + (Math.floor(rnd() * 9) - 4); } while (want === from || want < 0 || want >= L.rows);
+      const d1 = Math.max(10, Math.min(L.parentW - 10, d0 + g.driftMean + gauss(rnd) * g.drift));
+      p1 = { x: depth(d1), y: want * L.rowH + 6 + rnd() * (L.rowH - 12) };
+    }
+    const dx = p1.x - p0.x, dy = p1.y - p0.y, dist = Math.hypot(dx, dy);
+    const mt = (g.a + g.b * Math.log2(dist / L.rowH + 1)) * Math.exp(gauss(rnd) * g.spread) * (sc.slow || 1);
+    const bowS = sc.bow === undefined ? g.bow : sc.bow;
+    let bow = gauss(rnd) * bowS;
+    if (sc.bow !== undefined) bow = (rnd() < 0.5 ? -1 : 1) * bowS * (0.7 + 0.6 * rnd());
+    const over = sc.over || 0;
+    const pauseAt = sc.pause ? 0.35 + 0.3 * rnd() : null;
+    const pause = sc.pause ? sc.pause[0] + rnd() * (sc.pause[1] - sc.pause[0]) : 0;
+    const total = mt + pause;
+    const steps = Math.ceil(total / g.step);
+    const pts = [];
+    let nx = 0, ny = 0;
+    for (let i = 0; i <= steps; i++) {
+      const t = i * g.step;
+      let tt = t;
+      let still = false;
+      if (pauseAt !== null) {
+        const stop = pauseAt * mt;
+        if (t > stop && t < stop + pause) { tt = stop; still = true; }
+        else if (t >= stop + pause) tt = t - pause;
+      }
+      const u = Math.min(1, tt / mt);
+      const s = minJerk(u) + over * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.5) / 0.5)));
+      const side = bow * Math.sin(Math.PI * Math.min(1, u));
+      const e1 = gauss(rnd), e2 = gauss(rnd);
+      if (!still) { nx = 0.7 * nx + e1 * g.tremor * 0.714; ny = 0.7 * ny + e2 * g.tremor * 0.714; }
+      const fade = u >= 1 ? 0 : 1;
+      const x = Math.round(p0.x + dx * s - dy * side + nx * fade);
+      const y = Math.round(p0.y + dy * s + dx * side + ny * fade);
+      const last = pts[pts.length - 1];
+      if (!last || last.x !== x || last.y !== y) pts.push({ t: t, x: x, y: y });
+    }
+    return { scenario: sc.id, layout: L.name, kind: kind, k: k, from: from, want: want,
+             mt: mt, pts: pts, end: steps * g.step + g.dwell };
+  }
+
+  // Run one path through one policy and write down everything that happened.
+  function replay(path, policy, aim) {
+    const o = Object.assign({}, AIM, aim || {});
+    const L = makeLayout(path.layout);
+    const s = makeState({ active: path.from, expanded: true });
+    const log = [];
+    const target = path.kind === "sub" ? subRect(L, path.from) : null;
+    let arrival = null, openOnArrival = null, enter = null;
+    for (let i = 0; i < path.pts.length; i++) {
+      const p = path.pts[i];
+      move(L, policy, o, s, p.t, p.x, p.y, log);
+      if (path.kind === "sub") {
+        if (arrival === null && p.x >= target.x && p.x < target.x + target.w &&
+            p.y >= target.y && p.y < target.y + target.h) {
+          arrival = p.t; openOnArrival = s.active === path.from && s.expanded;
+        }
+      } else {
+        const on = p.x >= 0 && p.x < L.parentW && Math.floor(p.y / L.rowH) === path.want;
+        if (on && enter === null) enter = p.t;
+        if (!on) enter = null;
+      }
+    }
+    tick(s, path.end, log);
+    const out = { log: log, active: s.active, wrong: false, arrival: arrival,
+                  openOnArrival: openOnArrival, enter: enter, latency: null, ending: "" };
+    if (path.kind === "sub") {
+      out.wrong = log.some((e) => e.to !== path.from);
+      const q = path.pts[path.pts.length - 1];
+      const h = hit(L, s.expanded ? s.active : null, q.x, q.y);
+      out.ending = s.active === path.from && h.zone === "sub" ? "right"
+                 : h.zone === "sub" ? "wrong menu" : "closed";
+    } else {
+      out.ending = s.active === path.want ? "right" : "stuck";
+      if (out.ending === "right") {
+        const at = log.length ? log[log.length - 1].t : 0;
+        out.latency = Math.max(0, at - enter);
+      }
+    }
+    return out;
+  }
+
+  function makePaths(sc, kind, gen) {
+    const g = Object.assign({}, GEN, gen || {}), out = [];
+    for (let k = 0; k < g.n; k++) out.push(makePath(sc, kind, k, g));
+    return out;
+  }
+
+  // Score one policy over a list of paths of the same kind.
+  function measure(paths, policy, aim) {
+    const n = paths.length, kind = paths[0].kind, lat = [];
+    let wrong = 0, open = 0, arrived = 0, wrongMenu = 0, stuck = 0, instant = 0, sum = 0;
+    for (let k = 0; k < n; k++) {
+      const r = replay(paths[k], policy, aim);
+      if (kind === "sub") {
+        if (r.wrong) wrong += 1;
+        if (r.arrival !== null) { arrived += 1; if (r.openOnArrival) open += 1; }
+        if (r.ending === "wrong menu") wrongMenu += 1;
+      } else if (r.ending === "stuck") stuck += 1;
+      else { lat.push(r.latency); sum += r.latency; if (r.latency === 0) instant += 1; }
+    }
+    lat.sort((a, b) => a - b);
+    return kind === "sub"
+      ? { n: n, wrong: wrong, arrived: arrived, open: open, wrongMenu: wrongMenu }
+      : { n: n, stuck: stuck, instant: instant, mean: lat.length ? sum / lat.length : 0,
+          median: lat.length ? lat[Math.floor((lat.length - 1) / 2)] : 0,
+          max: lat.length ? lat[lat.length - 1] : 0 };
+  }
+
+  return { MENU: MENU, BASE_LAYOUT: BASE_LAYOUT, makeLayout: makeLayout, hasSub: hasSub, subRect: subRect,
+           hit: hit, cross: cross, inTriangle: inTriangle, baseCorners: baseCorners,
+           POLICIES: POLICIES, AIM: AIM, makeState: makeState, apexOf: apexOf, tick: tick, move: move,
+           press: press, leave: leave, key: key, mulberry32: mulberry32, GEN: GEN, SCENARIOS: SCENARIOS,
+           minJerk: minJerk, makePath: makePath, makePaths: makePaths, replay: replay, measure: measure };
+})();
+// ===== ENGINE:END =====
+</script>
+
+<script>
+const el = (id) => document.getElementById(id);
+const E = ENGINE;
+function showTab(name) {
+  const tabs = { demo: "tabDemo", und: "tabUnd", build: "tabBuild" };
+  for (const t in tabs) {
+    el(t).classList.toggle("hidden", t !== name);
+    el(tabs[t]).classList.toggle("tab-active", t === name);
+  }
+  if (name === "und") drawPlot();
+}
+function table(id, head, rows) {
+  el(id).innerHTML =
+    "<tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" +
+    rows.map((r) => "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" +
+      r.cells.map((c, i) => "<td" + (i === 0 ? ' class="txt"' : "") + ">" + c + "</td>").join("") + "</tr>").join("");
+}
+const NAMES = { naive: "Switch at once", delay: "Fixed delay", triangle: "Safe triangle", timeout: "Triangle + timeout" };
+const ROW = (i) => (i === null ? "none" : E.MENU[i].label);
+
+// ------------------------------------------------------------- the scores
+// One cache of paths and one of results, so a table and a sentence that quote
+// the same number are reading the same number.
+const pathCache = {}, scoreCache = {};
+function paths(id, kind, gen) {
+  const key = id + kind + JSON.stringify(gen || {});
+  if (!pathCache[key]) pathCache[key] = E.makePaths(E.SCENARIOS.find((s) => s.id === id), kind, gen);
+  return pathCache[key];
+}
+function score(id, kind, policy, aim, gen) {
+  const key = [id, kind, policy, JSON.stringify(aim || {}), JSON.stringify(gen || {})].join("|");
+  if (!scoreCache[key]) scoreCache[key] = E.measure(paths(id, kind, gen), policy, aim);
+  return scoreCache[key];
+}
+const pct = (a, b) => (100 * a / b).toFixed(1) + "%";
+const ms = (v) => Math.round(v).toLocaleString("en-US") + " ms";
+
+// A fact is written  what.scenario.policy  with optional  @aimSetting=value
+// and  #generatorSetting=value.  The prose, the tables and the self-check all
+// read their numbers through this one function.
+const FACT = {
+  wr: ["sub", (m) => pct(m.wrong, m.n)],          // lost on the way
+  op: ["sub", (m) => pct(m.open, m.arrived)],     // still open on arrival
+  wm: ["sub", (m) => pct(m.wrongMenu, m.n)],      // ended on another row's submenu
+  st: ["sibling", (m) => pct(m.stuck, m.n)],      // never got the wanted row
+  in: ["sibling", (m) => pct(m.instant, m.n)],    // no wait at all
+  me: ["sibling", (m) => ms(m.mean)],             // average wait
+  mx: ["sibling", (m) => ms(m.max)]               // longest wait
+};
+function fact(key) {
+  const m = /^(\w+)\.(\w+)\.(\w+)(?:@(\w+)=([\w.-]+))?(?:#(\w+)=([\w.-]+))?$/.exec(key);
+  const val = (v) => (isNaN(Number(v)) ? v : Number(v));
+  const aim = m[4] ? { [m[4]]: val(m[5]) } : {}, gen = m[6] ? { [m[6]]: val(m[7]) } : {};
+  if (m[1] === "seeds") {                         // lowest and highest loss over ten other seeds
+    const v = [];
+    for (let k = 1; k <= 10; k++) v.push(score(m[2], "sub", m[3], aim, { seed: k * 1000003 }).wrong);
+    return pct(Math.min(...v), E.GEN.n) + " to " + pct(Math.max(...v), E.GEN.n);
+  }
+  const f = FACT[m[1]];
+  return f[1](score(m[2], f[0], m[3], aim, gen));
+}
+const PROSE = [...document.querySelectorAll("[data-v]")].map((n) =>
+  ({ key: n.dataset.v, written: n.textContent.trim(), live: fact(n.dataset.v), node: n }));
+for (const p of PROSE) p.node.textContent = p.live;
+
+// -------------------------------------------------------- tables, Look tab
+for (const [id, what] of [["tLost", "wr"], ["tOpen", "op"], ["tWrongMenu", "wm"]]) {
+  table(id, ["movement"].concat(E.POLICIES.map((p) => NAMES[p])),
+    E.SCENARIOS.map((s) => ({ cells: [s.name].concat(E.POLICIES.map((p) => fact(what + "." + s.id + "." + p))) })));
+}
+table("tWait", ["movement"].concat(E.POLICIES.map((p) => NAMES[p])),
+  E.SCENARIOS.map((s) => ({ cells: [s.name].concat(E.POLICIES.map((p) => {
+    const st = score(s.id, "sibling", p).stuck;
+    return fact("me." + s.id + "." + p) + (st ? ', <span class="warn">' + fact("st." + s.id + "." + p) + " stuck</span>" : "");
+  })) })));
+
+// -------------------------------------------------- tables, Understand tab
+const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)];
+{
+  const L = E.makeLayout("right"), ps = paths("normal", "sub");
+  const crossed = ps.map((p) => {
+    const seen = new Set();
+    for (const q of p.pts) {
+      const h = E.hit(L, null, q.x, q.y);
+      if (h.zone === "parent" && h.index !== p.from) seen.add(h.index);
+    }
+    return seen.size;
+  });
+  const n = ps.length, m = score("normal", "sub", "naive");
+  const count = (f) => crossed.filter(f).length;
+  table("tCross", ["400 ordinary paths into the submenu", "paths", "share"], [
+    { cells: ["cross no other row", count((c) => c === 0), pct(count((c) => c === 0), n)] },
+    { cells: ["cross one other row", count((c) => c === 1), pct(count((c) => c === 1), n)] },
+    { cells: ["cross two or more", count((c) => c > 1), pct(count((c) => c > 1), n)] },
+    { cls: "here", cells: ["submenu lost if rows switch at once", m.wrong, pct(m.wrong, n)] },
+    { cells: ["pointer ends on another row's submenu", m.wrongMenu, pct(m.wrongMenu, n)] }
+  ]);
+}
+{
+  const cols = ["normal", "slow", "curve", "pause"];
+  const dist = (p) => Math.hypot(p.pts[p.pts.length - 1].x - p.pts[0].x, p.pts[p.pts.length - 1].y - p.pts[0].y);
+  const all = (f) => cols.map((c) => f(paths(c, "sub")));
+  table("tGen", ["median of the 400 submenu paths", "ordinary", "slow", "curved", "pauses"], [
+    { cells: ["distance"].concat(all((q) => Math.round(median(q.map(dist))) + " px")) },
+    { cells: ["time from start to rest"].concat(all((q) => ms(median(q.map((p) => p.end - E.GEN.dwell))))) },
+    { cells: ["pointer events in one path"].concat(all((q) => median(q.map((p) => p.pts.length)))) },
+    { cls: "dim", cells: ["assumed: movement time", "150 + 120 log2(d/32 + 1) ms", "5 times that", "as ordinary", "plus 150 to 750 ms"] },
+    { cls: "dim", cells: ["assumed: sideways bow", "6% of distance (1 sigma)", "6% (1 sigma)", "15% to 29%", "6% (1 sigma)"] },
+    { cls: "dim", cells: ["assumed: hand tremor"].concat(cols.map(() => E.GEN.tremor + " px (1 sigma)")) }
+  ]);
+}
+table("tDelay", ["delay", "ordinary paths lost", "paths with a pause lost", "wait for another row"],
+  [0, 100, 200, 300, 400, 500].map((v) => ({ cls: v === 300 ? "here" : "", cells: [v + " ms",
+    fact("wr.normal.delay@delay=" + v), fact("wr.pause.delay@delay=" + v), fact("me.normal.delay@delay=" + v)] })));
+{
+  const L = E.makeLayout("right"), a = { x: 110, y: 112 }, c = E.baseCorners(L, 3, 0);
+  const pts = [["a little down and right", 120, 118], ["steep, just inside", 130, 137], ["one pixel steeper", 130, 138],
+               ["almost straight down", 112, 130], ["up and right", 120, 110], ["away from the submenu", 100, 116]];
+  table("tSigns", ["the pointer moves to", "corner to top", "top to bottom", "bottom to corner", "verdict"], pts.map((q) => {
+    const inside = E.inTriangle(q[1], q[2], a, c[0], c[1]);
+    return { cls: inside ? "here" : "", cells: [q[0] + " (" + q[1] + ", " + q[2] + ")",
+      E.cross(a.x, a.y, c[0].x, c[0].y, q[1], q[2]), E.cross(c[0].x, c[0].y, c[1].x, c[1].y, q[1], q[2]),
+      E.cross(c[1].x, c[1].y, a.x, a.y, q[1], q[2]), inside ? "inside, ignore the row" : "outside, switch"] };
+  }));
+}
+table("tApex", ["first corner of the triangle", "ordinary lost", "slow lost", "ordinary stuck", "slow stuck"], [
+  ["the previous sample", "@apex=lag"], ["the last position on the active row", "@apex=exit"],
+  ["the newest position at least 8 px back", ""]].map((r) => ({ cls: r[1] ? "" : "here", cells: [r[0],
+    fact("wr.normal.triangle" + r[1]), fact("wr.slow.triangle" + r[1]),
+    fact("st.normal.triangle" + r[1]), fact("st.slow.triangle" + r[1])] })));
+table("tBow", ["sideways bow", "Switch at once", "Fixed delay", "Safe triangle"],
+  [["0", "none"], ["0.03", "3% (1 sigma)"], ["0.06", "6% (1 sigma), ordinary"], ["0.12", "12% (1 sigma)"]].map((b) => ({
+    cls: b[0] === "0.06" ? "here" : "", cells: [b[1]].concat(["naive", "delay", "triangle"].map((p) => fact("wr.normal." + p + "#bow=" + b[0]))) }))
+  .concat([{ cells: ["15% to 29%, and overshoots"].concat(["naive", "delay", "triangle"].map((p) => fact("wr.curve." + p))) }]));
+table("tTol", ["base stretched by", "ordinary lost", "slow lost", "curved lost", "ordinary stuck", "tall stuck"],
+  [0, 20, 40, 75].map((v) => ({ cls: v === 0 ? "here" : "", cells: [v + " px each end"].concat(
+    ["wr.normal", "wr.slow", "wr.curve", "st.normal", "st.tall"].map((k) => fact(k + ".triangle@tol=" + v))) })));
+table("tDrift", ["average drift", "stuck, no timeout", "no wait at all", "average wait with timeout", "longest wait with timeout"],
+  [[-40, "40 px away from the submenu"], [0, "none, as in every other table"], [40, "40 px towards it"], [80, "80 px towards it"]].map((d) => ({
+    cls: d[0] === 0 ? "here" : "", cells: [d[1], fact("st.normal.triangle#driftMean=" + d[0]),
+      fact("in.normal.timeout#driftMean=" + d[0]), fact("me.normal.timeout#driftMean=" + d[0]),
+      fact("mx.normal.timeout#driftMean=" + d[0])] })));
+table("tStall", ["timeout", "paths with a pause lost", "ordinary lost", "average wait for another row", "longest wait"],
+  [100, 200, 300, 400, 500, 700, 1000].map((v) => ({ cls: v === 300 ? "here" : "", cells: [v + " ms"].concat(
+    ["wr.pause", "wr.normal", "me.normal", "mx.normal"].map((k) => fact(k + ".timeout@stall=" + v))) }))
+  .concat([{ cls: "dim", cells: ["none (pure triangle)", fact("wr.pause.triangle"), fact("wr.normal.triangle"),
+    fact("st.normal.triangle") + " never get it", "forever"] }]));
+{
+  const angle = (name) => {
+    const c = E.baseCorners(E.makeLayout(name), 3, 0);
+    const a = Math.atan2(c[0].y - 112, Math.abs(c[0].x - 110)), b = Math.atan2(c[1].y - 112, Math.abs(c[1].x - 110));
+    return (Math.abs(b - a) * 180 / Math.PI).toFixed(0) + "&deg;";
+  };
+  table("tShape", ["submenu", "triangle opens", "lost", "ends on wrong submenu", "stuck, no timeout", "average wait with timeout"],
+    [["right", "normal", "opens right, 160 px tall"], ["left", "left", "opens left, 160 px tall"], ["tall", "tall", "opens right, 416 px tall"]].map((r) => ({
+      cells: [r[2], angle(r[0]), fact("wr." + r[1] + ".triangle"), fact("wm." + r[1] + ".triangle"),
+        fact("st." + r[1] + ".triangle"), fact("me." + r[1] + ".timeout")] })));
+}
+
+// Share is open, the pointer has gone from Share into Export inside the
+// triangle, and the timer is running. What does each device do to that?
+function heldState() {
+  const L = E.makeLayout("right"), s = E.makeState({ active: 3, expanded: true });
+  const go = (t, x, y) => E.move(L, "timeout", E.AIM, s, t, x, y, []);
+  go(0, 110, 112); go(16, 122, 122); go(32, 134, 132);
+  return { s: s, go: go, key: (k) => E.key(L, s, k, 48, []) };
+}
+table("tWho", ["what happens", "active row", "its submenu", "timer", "focus level"], [
+  ["(before)", () => {}],
+  ["mouse moves on into the triangle", (h) => h.go(48, 146, 142)],
+  ["mouse stops for 300 ms", (h) => E.tick(h.s, 332, [])],
+  ["mouse clicks Export", (h) => E.press(h.s, 48, { zone: "parent", index: 4 }, false, [])],
+  ["Up key", (h) => h.key("ArrowUp")],
+  ["Up key, then 300 ms pass", (h) => { h.key("ArrowUp"); E.tick(h.s, 400, []); }],
+  ["Up key, then the mouse is nudged 3 px", (h) => { h.key("ArrowUp"); h.go(64, 137, 132); }],
+  ["Up key, then the mouse moves 12 px", (h) => { h.key("ArrowUp"); h.go(64, 146, 132); }],
+  ["Right key", (h) => h.key("ArrowRight")],
+  ["finger taps Share", (h) => E.press(h.s, 48, { zone: "parent", index: 3 }, true, [])]
+].map((c) => {
+  const h = heldState();
+  c[1](h);
+  return { cls: c[0] === "(before)" ? "dim" : "", cells: [c[0], ROW(h.s.active), h.s.expanded ? "open" : "closed",
+    h.s.armed ? "due at " + h.s.armed.at + " ms" : "none", h.s.level ? "submenu" : "menu"] };
+}));
+
+// -------------------------------------------------------------- the chart
+const WAITS = [0, 100, 200, 300, 400, 500, 700];
+const SERIES = [["delay", "delay", "#c2410c"], ["timeout", "stall", "#0d9488"]];
+for (const id of ["cScen", "rScen"]) {
+  el(id).innerHTML = E.SCENARIOS.map((s) => '<option value="' + s.id + '">' + s.name + "</option>").join("");
+}
+function tradePoints(id) {
+  return SERIES.map((q) => WAITS.map((w) => {
+    const a = score(id, "sub", q[0], { [q[1]]: w }), b = score(id, "sibling", q[0], { [q[1]]: w });
+    return { wait: w, x: b.mean, y: 100 * a.wrong / a.n };
+  }));
+}
+function drawPlot() {
+  const id = el("cScen").value, box = el("plot"), W = box.clientWidth;
+  if (!W) return;
+  const H = Math.min(360, Math.max(260, W * 0.42)), l = 44, r = 14, t = 10, b = 40;
+  const pts = tradePoints(id), X = (v) => l + (W - l - r) * v / 700, Y = (v) => t + (H - t - b) * (1 - v / 100);
+  el("plotTitle").textContent = "SUBMENUS LOST AGAINST AVERAGE WAIT FOR ANOTHER ROW, SYNTHETIC PATHS: " +
+    E.SCENARIOS.find((s) => s.id === id).name.toUpperCase();
+  const txt = (x, y, anchor, s, bold) => '<text x="' + x + '" y="' + y + '" text-anchor="' + anchor + '"' +
+    (bold ? ' font-weight="700" fill="#0f172a"' : "") + ">" + s + "</text>";
+  let g = "";
+  for (const v of [0, 25, 50, 75, 100]) {
+    g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e2e8f0"/>' + txt(l - 7, Y(v) + 4, "end", v + "%");
+  }
+  for (const v of W < 480 ? [0, 200, 400, 600] : [0, 100, 200, 300, 400, 500, 600, 700]) g += txt(X(v), H - b + 17, "middle", v);
+  g += txt((l + W - r) / 2, H - 4, "middle", W < 480 ? "average wait for another row (ms)" : "average wait when you want another row (ms)");
+  pts.forEach((line, i) => {
+    g += '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="' + SERIES[i][2] + '" points="' +
+      line.map((p) => X(p.x).toFixed(1) + "," + Y(p.y).toFixed(1)).join(" ") + '"/>';
+    for (const p of line) {
+      g += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="4.5" fill="' + SERIES[i][2] + '" stroke="#fff" stroke-width="2"/>';
+    }
+  });
+  g += txt(X(pts[0][3].x) + 9, Y(pts[0][3].y) - 9, "start", "300 ms delay", true);
+  if (W >= 480) g += txt(X(pts[1][3].x) + 10, Y(pts[1][3].y) - 9, "start", "300 ms timeout", true);
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H +
+    '" role="img" aria-label="Line chart. The table below holds the same values." font-size="11.5" fill="#64748b">' + g + "</svg>";
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.hidden = true; box.appendChild(tip);
+  box.onpointermove = (e) => {
+    const rc = box.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
+    let best = null;
+    pts.forEach((line, i) => line.forEach((p) => {
+      const d = Math.hypot(X(p.x) - mx, Y(p.y) - my);
+      if (!best || d < best.d) best = { d: d, p: p, i: i };
+    }));
+    tip.hidden = best.d > 40;
+    if (tip.hidden) return;
+    tip.textContent = best.p.y.toFixed(1) + "% lost, " + ms(best.p.x) + " wait: " + NAMES[SERIES[best.i][0]].toLowerCase() + ", " + best.p.wait + " ms";
+    tip.style.top = Math.max(0, Y(best.p.y) - 38) + "px";
+    tip.style.left = Math.max(0, Math.min(X(best.p.x) + 8, W - tip.offsetWidth)) + "px";
+  };
+  box.onpointerleave = () => { tip.hidden = true; };
+  table("tTrade", ["dial set to", "delay: lost", "delay: average wait", "timeout: lost", "timeout: average wait"],
+    WAITS.map((w, k) => ({ cls: w === 300 ? "here" : "", cells: [w + " ms", pts[0][k].y.toFixed(1) + "%", ms(pts[0][k].x),
+      pts[1][k].y.toFixed(1) + "%", ms(pts[1][k].x)] })));
+}
+el("cScen").addEventListener("change", drawPlot);
+window.addEventListener("resize", drawPlot);
+
+// ----------------------------------------------------------- the live menu
+const live = { policy: "timeout", name: "right", aim: Object.assign({}, E.AIM), open: true, L: null, ox: 0, oy: 92,
+               s: E.makeState({ active: 3, expanded: true }), log: [], timer: 0, cx: null, cy: null, t0: 0 };
+const now = () => performance.now();
+
+function buildMenu() {
+  const W = el("stage").clientWidth;
+  const pw = Math.min(220, Math.floor((W - 12) / 2)), sw = Math.min(200, pw);
+  const L = live.L = E.makeLayout(live.name, { parentW: pw, subW: sw });
+  live.ox = Math.round((W - pw - sw - L.gap) / 2) + (L.side === "left" ? sw + L.gap : 0);
+  const at = (x, y, w, h) => ' style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + 'px"';
+  const arrow = L.side === "left" ? "&#9666;" : "&#9656;";
+  let h = '<div role="menu" id="mMain" class="mlist" tabindex="-1" aria-labelledby="mBtn"' + at(live.ox, live.oy, pw, L.parentH) + ">";
+  E.MENU.forEach((m, i) => {
+    h += '<div role="none"><div role="menuitem" class="mi" tabindex="-1" id="mi' + i + '" data-row="' + i +
+      '" style="top:' + i * L.rowH + "px;height:" + L.rowH + 'px"' +
+      (m.sub ? ' aria-haspopup="menu" aria-expanded="false" aria-controls="ms' + i + '"' : "") + "><span>" + m.label + "</span>" +
+      (m.sub ? '<i aria-hidden="true">' + arrow + "</i>" : "") + "</div>";
+    if (m.sub) {
+      const r = E.subRect(L, i);
+      h += '<div role="menu" id="ms' + i + '" class="mlist" aria-labelledby="mi' + i + '" hidden' + at(r.x, r.y, r.w, r.h) + ">" +
+        m.sub.slice(0, L.subRows).map((q, k) => '<div role="menuitem" class="mi" tabindex="-1" data-sub="' + k + '" style="top:' +
+          k * L.rowH + "px;height:" + L.rowH + 'px"><span>' + q + "</span></div>").join("") + "</div>";
+    }
+    h += "</div>";
+  });
+  el("mRoot").innerHTML = h + "</div>";
+  el("mBtn").style.left = live.ox + "px";
+}
+
+// Copy the state into the DOM. `focus` moves real focus along with it.
+function paint(focus) {
+  const s = live.s, main = el("mMain");
+  const had = main.contains(document.activeElement);
+  main.hidden = !live.open;
+  el("mBtn").setAttribute("aria-expanded", String(live.open));
+  main.querySelectorAll("[data-row]").forEach((n) => {
+    const i = Number(n.dataset.row), on = s.active === i;
+    n.classList.toggle("on", on);
+    if (!E.hasSub(i)) return;
+    const sub = el("ms" + i);
+    n.setAttribute("aria-expanded", String(on && s.expanded));
+    sub.hidden = !(on && s.expanded);
+    sub.querySelectorAll(".mi").forEach((q, k) => q.classList.toggle("on", on && s.level === 1 && s.sub === k));
+  });
+  if (live.open && (focus || had)) {
+    const n = (s.level === 1 && main.querySelector("#ms" + s.active + " .mi.on")) || main.querySelector(".mi.on") || main;
+    n.focus({ preventScroll: true });
+  }
+  drawOverlay();
+}
+
+function drawOverlay() {
+  const s = live.s, L = live.L, dx = live.ox, dy = live.oy, o = live.aim;
+  const pt = (p) => (p.x + dx) + "," + (p.y + dy);
+  let g = "", text = "";
+  if (live.open && s.x !== null) {
+    if (s.trail.length) {
+      g += '<polyline fill="none" stroke="#94a3b8" stroke-width="1.5" points="' + s.trail.map(pt).join(" ") + " " + pt(s) + '"/>';
+    }
+    const aims = live.policy === "triangle" || live.policy === "timeout";
+    if (aims && s.expanded && s.mode === "pointer" && E.hit(L, null, s.x, s.y).zone === "parent") {
+      // On the open row itself nothing is being decided yet, so show the pale
+      // triangle that starts at the pointer: the next move is tested against it.
+      const home = s.held === null;
+      const a = home ? s : E.apexOf(s, o), c = E.baseCorners(L, s.active, o.tol);
+      g += '<polygon points="' + pt(a) + " " + pt(c[0]) + " " + pt(c[1]) + '" fill="#0d9488" fill-opacity="' + (home ? 0.1 : 0.24) +
+        '" stroke="#0f766e" stroke-width="1.5"/><circle cx="' + (a.x + dx) + '" cy="' + (a.y + dy) + '" r="4" fill="#0f766e"/>';
+    }
+    g += '<circle cx="' + (s.x + dx) + '" cy="' + (s.y + dy) + '" r="3.5" fill="#0f172a" stroke="#fff" stroke-width="1.5"/>';
+    if (s.armed) {
+      const total = live.policy === "delay" ? o.delay : o.stall;
+      const left = Math.max(0, Math.min(1, (s.armed.at - now()) / Math.max(1, total)));
+      g += '<rect x="' + dx + '" y="' + (dy + (s.armed.index + 1) * L.rowH - 4) + '" width="' + (L.parentW * left).toFixed(1) +
+        '" height="4" fill="#c2410c"/>';
+    }
+  }
+  el("over").innerHTML = g;
+  if (!live.open) text = "The menu is closed. Press File to open it.";
+  else if (s.mode === "keys") text = "Keyboard in charge: " + ROW(s.active) + (s.level ? " > " + E.MENU[s.active].sub[s.sub] : "") + ". The mouse is ignored until it moves.";
+  else if (s.held !== null && live.policy === "delay") text = "On " + ROW(s.held) + ", waiting to see if you stay. " + ROW(s.active) + " is still open.";
+  else if (s.held !== null) text = "Ignoring " + ROW(s.held) + ": the pointer is heading for " + ROW(s.active) + "'s submenu.";
+  else if (s.level === 1) text = "Arrived in " + ROW(s.active) + "'s submenu.";
+  else if (s.x === null && s.active !== null && s.expanded) text = ROW(s.active) + " is open.";
+  else if (s.active !== null) text = "Active row: " + ROW(s.active) + ".";
+  else text = "Nothing is highlighted.";
+  el("said").textContent = text;
+}
+
+const WHY = { enter: "nothing to protect, or the policy switches at once", outside: "the pointer moved outside the triangle",
+              timer: "the wait ran out", press: "pressed", key: "arrow, letter, Home or End key" };
+function drawLog() {
+  const rows = live.log.slice(-5).reverse();
+  table("tLog", ["the last switches", "from", "to", "why"], rows.length
+    ? rows.map((e) => ({ cells: [((e.t - live.t0) / 1000).toFixed(2) + " s", ROW(e.from), ROW(e.to), WHY[e.why]] }))
+    : [{ cls: "dim", cells: ["none yet", "&mdash;", "&mdash;", "&mdash;"] }]);
+}
+
+function syncTimer() {
+  clearTimeout(live.timer);
+  if (live.open && live.s.armed) live.timer = setTimeout(onTimer, Math.max(0, live.s.armed.at - now()));
+}
+function onTimer() {
+  if (!live.s.armed) return;
+  // a timer may fire a fraction early, so never tick with less than its due time
+  E.tick(live.s, Math.max(now(), live.s.armed.at), live.log);
+  update(false);
+}
+function update(focus) { syncTimer(); paint(focus); drawLog(); }
+
+function onPointerMove(e) {
+  if (e.pointerType === "touch") return;                        // a finger does not hover
+  if (e.clientX === live.cx && e.clientY === live.cy) return;   // the page moved, not the hand
+  live.cx = e.clientX; live.cy = e.clientY;
+  const box = el("stage").getBoundingClientRect();
+  const x = Math.round(e.clientX - box.left - el("stage").clientLeft) - live.ox;
+  const y = Math.round(e.clientY - box.top - el("stage").clientTop) - live.oy;
+  if (!live.open) { live.s.x = x; live.s.y = y; return; }
+  E.move(live.L, live.policy, live.aim, live.s, now(), x, y, live.log);
+  update(false);
+}
+function onMenuClick(e) {
+  const row = e.target.closest("[role=menuitem]");
+  if (!row) return;
+  const h = row.dataset.sub !== undefined ? { zone: "sub", index: Number(row.dataset.sub) }
+                                          : { zone: "parent", index: Number(row.dataset.row) };
+  const command = E.press(live.s, now(), h, e.pointerType === "touch", live.log);
+  if (command) return choose(command);
+  update(true);
+}
+function onMenuKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const r = E.key(live.L, live.s, e.key, now(), live.log);
+  if (r.handled) e.preventDefault();
+  if (r.command) return choose(r.command);
+  if (r.close) return closeMenu(e.key !== "Tab");
+  update(true);
+}
+
+function openMenu(row, mode) {
+  live.s = E.makeState({ active: row, x: live.s.x, y: live.s.y, mode: mode });
+  live.open = true;
+  update(true);
+}
+function closeMenu(refocus) {
+  live.open = false;
+  E.leave(live.s);
+  if (refocus) el("mBtn").focus({ preventScroll: true });
+  update(false);
+}
+function choose(command) {
+  el("ran").textContent = "You chose: " + command + ".";
+  closeMenu(true);
+}
+
+el("mBtn").addEventListener("click", () => { if (live.open) closeMenu(true); else openMenu(null, "pointer"); });
+el("mBtn").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); openMenu(0, "keys"); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); openMenu(E.MENU.length - 1, "keys"); }
+  else if (e.key === "Escape" && live.open) { e.preventDefault(); closeMenu(true); }
+});
+el("mRoot").addEventListener("keydown", onMenuKey);
+el("mRoot").addEventListener("click", onMenuClick);
+el("stage").addEventListener("pointermove", onPointerMove);
+el("stage").addEventListener("pointerleave", () => { E.leave(live.s); update(false); });
+el("stage").addEventListener("click", (e) => { if (live.open && e.target === el("stage")) closeMenu(false); });
+
+function resetMenu() {
+  live.log = []; live.t0 = now();
+  live.s = E.makeState({ active: 3, expanded: true });
+  live.open = true;
+  buildMenu();
+  update(false);
+}
+document.querySelectorAll("input[name=pol]").forEach((n) => n.addEventListener("change", () => { live.policy = n.value; resetMenu(); }));
+document.querySelectorAll("input[name=lay]").forEach((n) => n.addEventListener("change", () => { live.name = n.value; resetMenu(); }));
+for (const [id, out, key, unit] of [["cDelay", "nDelay", "delay", " ms"], ["cStall", "nStall", "stall", " ms"], ["cTol", "nTol", "tol", " px"]]) {
+  el(id).addEventListener("input", () => { live.aim[key] = Number(el(id).value); el(out).textContent = el(id).value + unit; drawOverlay(); });
+}
+let stageW = el("stage").clientWidth;
+window.addEventListener("resize", () => {
+  const w = el("stage").clientWidth;
+  if (w && w !== stageW) { stageW = w; resetMenu(); }
+});
+resetMenu();
+
+// The countdown bar is the only thing in the menu that moves by itself.
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+(function loop() {
+  if (live.open && live.s.armed && !calm.matches) drawOverlay();
+  requestAnimationFrame(loop);
+})();
+
+// ------------------------------------------------------------- the replay
+const rep = { k: 0, playing: false, last: 0, at: 0 };
+const TAIL = 600;                                  // ms shown after the pointer rests
+const repPath = () => paths(el("rScen").value, el("rKind").value)[rep.k];
+const repEnd = (p) => p.end - E.GEN.dwell + TAIL;
+function verdict(p, policy) {
+  const r = E.replay(p, policy);
+  if (p.kind === "sub") {
+    const end = r.ending === "wrong menu" ? ", ends on " + ROW(r.active) + "'s submenu" : r.ending === "closed" ? ", ends on nothing" : ", but recovers";
+    return { good: !r.wrong, text: r.wrong ? "lost at " + r.log[0].t + " ms" + end : "still open on arrival" };
+  }
+  return { good: r.ending === "right" && r.latency === 0, text: r.ending === "stuck" ? "stuck, " + ROW(p.want) + " never opens"
+    : r.latency === 0 ? "active with no wait" : "active after " + r.latency + " ms" };
+}
+function stateAt(p, policy, t) {
+  const L = E.makeLayout(p.layout), s = E.makeState({ active: p.from, expanded: true });
+  for (const q of p.pts) { if (q.t > t) break; E.move(L, policy, E.AIM, s, q.t, q.x, q.y, null); }
+  return E.tick(s, t, null);
+}
+function drawReplay() {
+  const p = repPath(), t = Math.round(repEnd(p) * Number(el("rScrub").value) / 1000), L = E.makeLayout(p.layout);
+  const view = (L.side === "left" ? -214 : -10) + (L.tall ? " -90 438 436" : " -10 438 340");
+  el("rTime").textContent = t + " ms";
+  el("rInfo").textContent = "Path " + (rep.k + 1) + " of 400. Starts on " + ROW(p.from) + ", wants " +
+    (p.kind === "sub" ? E.MENU[p.from].sub[p.want] : ROW(p.want)) + ".";
+  const line = (pts) => pts.map((q) => q.x + "," + q.y).join(" ");
+  const panel = (x, y, w, h) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="#fff" stroke="#cbd5e1"/>';
+  const row = (txt, x, y, w, on) => (on ? '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + L.rowH + '" rx="5" fill="#0f766e"/>' : "") +
+    '<text x="' + (x + 12) + '" y="' + (y + 21) + '" fill="' + (on ? "#fff" : "#475569") + '">' + txt + "</text>";
+  const goal = p.pts[p.pts.length - 1], done = p.pts.filter((q) => q.t <= t), here = done[done.length - 1];
+  E.POLICIES.forEach((policy, n) => {
+    const s = stateAt(p, policy, t), v = verdict(p, policy);
+    let g = panel(0, 0, L.parentW, L.parentH) + E.MENU.map((m, i) => row(m.label, 0, i * L.rowH, L.parentW, s.active === i)).join("");
+    if (s.expanded) {
+      const r = E.subRect(L, s.active);
+      g += panel(r.x, r.y, r.w, r.h) + E.MENU[s.active].sub.slice(0, L.subRows)
+        .map((q, i) => row(q, r.x, r.y + i * L.rowH, r.w, s.level === 1 && s.sub === i)).join("");
+      if (n >= 2 && s.held !== null) {
+        g += '<polygon points="' + line([E.apexOf(s, E.AIM)].concat(E.baseCorners(L, s.active, 0))) + '" fill="#0d9488" fill-opacity=".22" stroke="#0f766e"/>';
+      }
+    }
+    g += '<polyline points="' + line(p.pts) + '" fill="none" stroke="#cbd5e1" stroke-width="2"/>' +
+         '<polyline points="' + line(done) + '" fill="none" stroke="#0f172a" stroke-width="2.5"/>' +
+         '<circle cx="' + goal.x + '" cy="' + goal.y + '" r="9" fill="none" stroke="#c2410c" stroke-width="2.5"/>' +
+         '<circle cx="' + here.x + '" cy="' + here.y + '" r="5" fill="#0f172a" stroke="#fff" stroke-width="2"/>';
+    const f = el("quad").children[n], svg = f.querySelector("svg");
+    f.querySelector(".v").innerHTML = '<span class="pill ' + (v.good ? "good" : "bad") + '">' +
+      (v.good ? "fine" : p.kind === "sub" ? "lost" : "late") + "</span> " + v.text;
+    svg.setAttribute("viewBox", view);
+    svg.innerHTML = g;
+  });
+}
+el("quad").innerHTML = E.POLICIES.map((p) => "<figure><figcaption>" + NAMES[p] + (p === "delay" || p === "timeout" ? ", 300 ms" : "") +
+  '</figcaption><p class="v"></p><svg font-size="15" role="img" aria-label="Replay of one synthetic path. Policy: ' + NAMES[p] + '"></svg></figure>').join("");
+function pause() { rep.playing = false; el("rPlay").textContent = "Play"; }
+function pickPath(k) { pause(); rep.k = k % 400; drawReplay(); }
+function nextDisagreement(from) {
+  const list = paths(el("rScen").value, el("rKind").value);
+  for (let d = 1; d <= 400; d++) {
+    const v = E.POLICIES.map((p) => verdict(list[(from + d) % 400], p).good);
+    if (v[1] !== v[2] || v[2] !== v[3]) return from + d;
+  }
+  return from + 1;
+}
+el("rNext").addEventListener("click", () => pickPath(rep.k + 1));
+el("rDiff").addEventListener("click", () => pickPath(nextDisagreement(rep.k)));
+for (const id of ["rScen", "rKind"]) el(id).addEventListener("change", () => pickPath(nextDisagreement(-1)));
+el("rScrub").addEventListener("input", () => { pause(); drawReplay(); });
+function playFrame(stamp) {
+  if (!rep.playing) return;
+  rep.at = Math.min(1000, rep.at + 1000 * 0.5 * Math.max(0, stamp - rep.last) / repEnd(repPath()));
+  rep.last = stamp;
+  el("rScrub").value = rep.at;
+  drawReplay();
+  if (rep.at >= 1000) pause(); else requestAnimationFrame(playFrame);
+}
+el("rPlay").addEventListener("click", () => {
+  if (rep.playing) return pause();
+  const v = Number(el("rScrub").value);
+  rep.playing = true; rep.at = v >= 1000 ? 0 : v; rep.last = performance.now();
+  el("rPlay").textContent = "Pause";
+  requestAnimationFrame(playFrame);
+});
+el("rScen").value = "slow";
+pickPath(nextDisagreement(-1));
+
+// -------------------------------------------------------------- Build tab
+const src = (...fns) => fns.map((f) => String(f).replace(/\n {2}/g, "\n")).join("\n\n");
+el("code1").textContent = src(E.subRect, E.hit);
+el("code2").textContent = src(E.cross, E.inTriangle, E.baseCorners);
+el("code3").textContent = src(E.apexOf);
+el("code4").textContent = src(E.move);
+el("code5").textContent = src(E.tick) + "\n\n" + [syncTimer, onTimer].map(String).join("\n\n");
+el("code6").textContent = String(onPointerMove) + "\n\n" + src(E.press);
+el("code7").textContent = src(E.key);
+el("code7b").textContent = (() => {
+  const show = (n) => "<" + [n.tagName.toLowerCase()].concat([...n.attributes].filter((a) => /^(role|id|tabindex|aria-)/.test(a.name))
+    .map((a) => a.name + '="' + a.value + '"')).join(" ") + ">";
+  return [show(el("mBtn")) + "File</button>", show(el("mMain")), '  <div role="none">',
+    "    " + show(el("mi3")) + "Share</div>", "    " + show(el("ms3")),
+    "      " + show(el("ms3").firstChild) + "Copy link</div>", "      ..."].join("\n");
+})();
+el("code8").textContent = src(E.minJerk, E.replay);
+
+// ------------------------------------------------------------- self-check
+function selfCheckPanel(fn) {
+  const out = []; let n = 0, bad = 0;
+  const t = (label, cond, detail = "") => {
+    n += 1;
+    if (!cond) { bad += 1; console.error("SELF-CHECK FAIL: " + label); }
+    out.push('<div><span class="' + (cond ? "ok" : "warn") + '">' + (cond ? "PASS" : "FAIL") +
+      "</span><span>" + label + '</span><span class="m">' + detail + "</span></div>");
+  };
+  fn(t);
+  el("selftest").innerHTML =
+    '<p class="note" style="margin:0 0 8px"><b class="' + (bad ? "warn" : "ok") + '">' +
+    (n - bad) + " of " + n + " checks pass</b>" + (bad ? " &mdash; " + bad + " FAILED" : "") + ".</p>" + out.join("");
+}
+
+selfCheckPanel((t) => {
+  const R = E.makeLayout("right"), LEFT = E.makeLayout("left"), TALL = E.makeLayout("tall");
+  const S = (id) => E.SCENARIOS.find((s) => s.id === id);
+  // start on Share with its submenu open, then feed [time, x, y] events
+  const run = (policy, events, aim, L) => {
+    const s = E.makeState({ active: 3, expanded: true }), log = [];
+    const o = Object.assign({}, E.AIM, aim || {});
+    for (const e of events) E.move(L || R, policy, o, s, e[0], e[1], e[2], log);
+    return { s: s, log: log, o: o };
+  };
+  const INTO = [[0, 110, 112], [16, 122, 122], [32, 134, 132]];       // Share, then Export, inside
+  const AWAY = [[0, 110, 112], [16, 108, 122], [32, 106, 134]];       // Share, then Export, outside
+
+  // ---- geometry
+  t("a point on the edge of two rows belongs to the lower one only", (() => {
+    for (let i = 1; i < 8; i++) if (E.hit(R, null, 50, i * 32).index !== i || E.hit(R, null, 50, i * 32 - 1).index !== i - 1) return false;
+    return true;
+  })(), "7 shared edges");
+  t("the submenu can only be hit while it is open", (() => {
+    const r = E.subRect(R, 3);
+    return E.hit(R, null, r.x + 5, r.y + 5).zone === "none" && E.hit(R, 3, r.x + 5, r.y + 5).zone === "sub";
+  })());
+  t("the three corners, the edges and the middle all count as inside", (() => {
+    const a = { x: 0, y: 0 }, b = { x: 100, y: -40 }, c = { x: 100, y: 80 };
+    return [[0, 0], [100, -40], [100, 80], [50, -20], [100, 0], [50, 40], [60, 10]].every((p) => E.inTriangle(p[0], p[1], a, b, c));
+  })());
+  t("one pixel past each edge counts as outside", (() => {
+    const a = { x: 0, y: 0 }, b = { x: 100, y: -40 }, c = { x: 100, y: 80 };
+    return [[-1, 0], [50, -21], [101, 0], [50, 41]].every((p) => !E.inTriangle(p[0], p[1], a, b, c));
+  })());
+  t("the answer does not depend on the order of the corners", (() => {
+    const a = { x: 110, y: 112 }, q = E.baseCorners(R, 3, 0);
+    for (let x = 0; x < 220; x += 3) for (let y = 0; y < 256; y += 3) {
+      const v = E.inTriangle(x, y, a, q[0], q[1]);
+      if (v !== E.inTriangle(x, y, a, q[1], q[0]) || v !== E.inTriangle(x, y, q[1], a, q[0])) return false;
+    }
+    return true;
+  })(), "6,364 points, 3 orders");
+  t("the triangle test agrees with splitting the area into three", (() => {
+    const area = (a, b, c) => Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y));
+    for (const L of [R, LEFT, TALL]) {
+      const a = { x: 110, y: 112 }, q = E.baseCorners(L, 3, 0), whole = area(a, q[0], q[1]);
+      for (let x = -10; x < 230; x += 4) for (let y = -10; y < 266; y += 4) {
+        const p = { x: x, y: y };
+        const split = area(p, a, q[0]) + area(p, q[0], q[1]) + area(p, q[1], a);
+        if ((split === whole) !== E.inTriangle(x, y, a, q[0], q[1])) return false;
+      }
+    }
+    return true;
+  })(), "12,420 points over the three layouts, whole numbers only");
+  t("the base is the submenu edge nearest the parent, on both sides", (() => {
+    return E.baseCorners(R, 3, 0)[0].x === R.parentW + R.gap && E.baseCorners(LEFT, 3, 0)[0].x === -LEFT.gap;
+  })());
+
+  // ---- the four policies
+  t("switch at once obeys the first row it touches", (() => {
+    const r = run("naive", INTO);
+    return r.s.active === 4 && r.log[0].t === 32;
+  })(), "y = 122 is still on Share, y = 132 is on Export");
+  t("the fixed delay waits exactly 300 ms", (() => {
+    const r = run("delay", INTO);
+    E.tick(r.s, 331, r.log);
+    const early = r.s.active;
+    E.tick(r.s, 332, r.log);
+    return early === 3 && r.s.active === 4;
+  })());
+  t("the fixed delay starts again on every new row", (() => {
+    const r = run("delay", INTO.concat([[300, 134, 165]]));
+    return r.s.active === 3 && r.s.armed.index === 5 && r.s.armed.at === 600;
+  })());
+  t("the triangle ignores a row while the pointer moves into it", (() => {
+    const r = run("triangle", INTO);
+    return r.s.active === 3 && r.s.held === 4 && r.log.length === 0;
+  })());
+  t("the triangle switches with no wait when the pointer moves out of it", (() => {
+    const r = run("triangle", AWAY);
+    return r.s.active === 4 && r.log[0].t === 32 && r.log[0].why === "outside";
+  })());
+  t("the pure triangle never lets go of a resting pointer", (() => {
+    const r = run("triangle", INTO);
+    E.tick(r.s, 1e9, r.log);
+    return r.s.active === 3 && r.s.armed === null;
+  })(), "this is the failure in step 8");
+  t("the timeout lets go 300 ms after the last movement", (() => {
+    const r = run("timeout", INTO);
+    E.tick(r.s, 331, r.log);
+    const early = r.s.active;
+    E.tick(r.s, 332, r.log);
+    return early === 3 && r.s.active === 4 && r.log[0].t === 332;
+  })());
+  t("movement inside the triangle restarts the timeout", run("timeout", INTO.concat([[200, 146, 142]])).s.armed.at === 500);
+  t("an event with no movement does not restart it", run("timeout", INTO.concat([[200, 134, 132]])).s.armed.at === 332,
+    "a mouse that did not move is not making progress");
+  t("going back to the open row cancels the wait", ["delay", "timeout"].every((p) =>
+    run(p, INTO.concat([[48, 130, 120]])).s.armed === null));
+  t("reaching the submenu cancels the wait", ["delay", "timeout"].every((p) => {
+    const r = run(p, INTO.concat([[48, 230, 180]]));
+    return r.s.armed === null && r.s.active === 3 && r.s.level === 1;
+  }));
+  t("with no submenu open, every policy switches at once", E.POLICIES.every((p) => {
+    const s = E.makeState({ active: 2, expanded: false, x: 50, y: 80 }), log = [];
+    E.move(R, p, E.AIM, s, 0, 60, 110, log);
+    return s.active === 3 && s.expanded && log.length === 1;
+  }), "there is nothing to protect");
+  t("a straight path with a steady hand never loses the submenu", ["normal", "slow", "left", "tall"].every((id) =>
+    E.measure(E.makePaths(S(id), "sub", { bow: 0, tremor: 0 }), "triangle").wrong === 0),
+    "1,600 paths. This is the promise in step 4");
+  t("the left layout is an exact mirror of the right one", (() => {
+    // half-pixel positions, so that no point sits exactly on an edge, where the
+    // half-open boxes treat left and right differently on purpose
+    const at = (p, layout, f) => Object.assign({}, p, { layout: layout, pts: p.pts.map((q) => ({ t: q.t, x: f(q.x + 0.5), y: q.y })) });
+    return E.POLICIES.every((pol) => paths("normal", "sub").slice(0, 100).every((p) =>
+      JSON.stringify(E.replay(at(p, "right", (x) => x), pol).log) === JSON.stringify(E.replay(at(p, "left", (x) => 220 - x), pol).log)));
+  })(), "100 paths, 4 policies, every switch at the same time");
+
+  // ---- keyboard, mouse press, touch
+  t("a key cancels whatever the pointer had pending", (() => {
+    const h = heldState();
+    h.key("ArrowUp");
+    E.tick(h.s, 1e9, []);
+    return h.s.active === 2 && h.s.armed === null;
+  })());
+  t("after a key, a 4 px nudge is ignored and 5 px takes over", (() => {
+    const a = heldState(), b = heldState();
+    a.key("ArrowUp"); a.go(64, 138, 132);
+    b.key("ArrowUp"); b.go(64, 139, 132);
+    return a.s.active === 2 && a.s.mode === "keys" && b.s.active === 4 && b.s.mode === "pointer";
+  })());
+  t("Down and Up wrap round, Home and End jump", (() => {
+    const s = E.makeState({ active: 7 });
+    E.key(R, s, "ArrowDown", 0); const a = s.active;
+    E.key(R, s, "ArrowUp", 0); const b = s.active;
+    E.key(R, s, "Home", 0); const c = s.active;
+    E.key(R, s, "End", 0);
+    return a === 0 && b === 7 && c === 0 && s.active === 7;
+  })());
+  t("Right opens the submenu on its first row, Left and Escape close it", ["ArrowLeft", "Escape"].every((k) => {
+    const s = E.makeState({ active: 3 });
+    E.key(R, s, "ArrowRight", 0);
+    const opened = s.expanded && s.level === 1 && s.sub === 0;
+    const r = E.key(R, s, k, 0);
+    return opened && !s.expanded && s.level === 0 && s.active === 3 && !r.close;
+  }));
+  t("Escape at the top level closes the whole menu", E.key(R, E.makeState({ active: 3 }), "Escape", 0).close === true);
+  t("Enter runs a plain row and opens a row with a submenu", (() => {
+    const a = E.key(R, E.makeState({ active: 2 }), "Enter", 0), s = E.makeState({ active: 3 }), b = E.key(R, s, "Enter", 0);
+    return a.command === "Rename" && b.command === null && s.expanded;
+  })());
+  t("a letter jumps to the next row that starts with it", (() => {
+    const s = E.makeState({ active: 0 });
+    E.key(R, s, "d", 0); const a = s.active;
+    E.key(R, s, "d", 0); const b = s.active;
+    E.key(R, s, "d", 0);
+    return a === 6 && b === 7 && s.active === 6;
+  })(), "Duplicate, Delete, Duplicate");
+  t("moving with the arrows never opens a submenu by itself", (() => {
+    const s = E.makeState({ active: 0 });
+    for (let i = 0; i < 20; i++) { E.key(R, s, "ArrowDown", i); if (s.expanded) return false; }
+    return true;
+  })());
+  t("a press on an ignored row switches at once", (() => {
+    const h = heldState();
+    E.press(h.s, 40, { zone: "parent", index: 4 }, false, []);
+    return h.s.active === 4 && h.s.expanded && h.s.armed === null;
+  })());
+  t("a mouse click keeps an open row open, a tap closes it", (() => {
+    const a = E.makeState({ active: 3, expanded: true }), b = E.makeState({ active: 3, expanded: true });
+    E.press(a, 0, { zone: "parent", index: 3 }, false, []);
+    E.press(b, 0, { zone: "parent", index: 3 }, true, []);
+    return a.expanded && !b.expanded;
+  })());
+
+  // ---- the synthetic paths
+  t("the same seed gives the same paths, another seed does not", (() => {
+    const j = (g) => JSON.stringify(E.makePaths(S("curve"), "sub", Object.assign({ n: 20 }, g)));
+    return j({}) === j({}) && j({}) !== j({ seed: 1 });
+  })());
+  t("every path starts on its row and ends on the row it wants", E.SCENARIOS.every((sc) => ["sub", "sibling"].every((kind) =>
+    paths(sc.id, kind).every((p) => {
+      const L = E.makeLayout(p.layout), a = p.pts[0], b = p.pts[p.pts.length - 1];
+      const h = E.hit(L, p.from, b.x, b.y);
+      return E.hit(L, null, a.x, a.y).index === p.from && h.zone === (kind === "sub" ? "sub" : "parent") && h.index === p.want;
+    }))), "4,800 paths");
+  t("times rise in 16 ms steps and no event repeats a position", E.SCENARIOS.every((sc) => paths(sc.id, "sub").every((p) =>
+    p.pts.every((q, i) => q.t % 16 === 0 && (i === 0 || (q.t > p.pts[i - 1].t && (q.x !== p.pts[i - 1].x || q.y !== p.pts[i - 1].y)))))));
+  t("progress runs from 0 to 1, is half way at half time, and never goes back", (() => {
+    let last = -1;
+    for (let i = 0; i <= 100; i++) { const v = E.minJerk(i / 100); if (v < last) return false; last = v; }
+    return E.minJerk(0) === 0 && Math.abs(E.minJerk(1) - 1) < 1e-12 && Math.abs(E.minJerk(0.5) - 0.5) < 1e-12;
+  })());
+
+  // ---- the findings
+  const lost = (id, p, aim) => score(id, "sub", p, aim).wrong, sib = (id, p) => score(id, "sibling", p);
+  t("switching at once never makes anyone wait", E.SCENARIOS.every((s) => sib(s.id, "naive").max === 0));
+  t("with a timeout nobody is stuck", E.SCENARIOS.every((s) => sib(s.id, "timeout").stuck === 0));
+  t("without one, somebody always is", E.SCENARIOS.every((s) => sib(s.id, "triangle").stuck > 0));
+  t("AGAINST MY EXPECTATION: at ordinary speed a 300 ms delay loses fewer submenus than the triangle",
+    lost("normal", "delay") < lost("normal", "triangle"), lost("normal", "delay") + " against " + lost("normal", "triangle") + " of 400");
+  t("with a slow pointer it is the other way round", lost("slow", "delay") > 2 * lost("slow", "triangle"),
+    lost("slow", "delay") + " against " + lost("slow", "triangle") + " of 400");
+  t("on curved paths the triangle ends on the wrong submenu more often than no protection",
+    score("curve", "sub", "triangle").wrongMenu > score("curve", "sub", "naive").wrongMenu,
+    score("curve", "sub", "triangle").wrongMenu + " against " + score("curve", "sub", "naive").wrongMenu + " of 400");
+  t("using the previous sample as the corner more than doubles the losses of a slow pointer",
+    lost("slow", "triangle", { apex: "lag" }) > 2 * lost("slow", "triangle"));
+  t("every number written in the text matches the one measured just now", PROSE.every((p) => p.written === p.live),
+    PROSE.filter((p) => p.written !== p.live).map((p) => p.key + ": " + p.written + " / " + p.live).join("; ") || PROSE.length + " numbers");
+
+  // ---- the page
+  t("the browser drew every row where the engine says it is", (() => {
+    const o = el("mMain").getBoundingClientRect();
+    return [...document.querySelectorAll("#mMain > div > [data-row]")].every((n, i) => {
+      const r = n.getBoundingClientRect();
+      return Math.abs(r.left - o.left) < 0.01 && Math.abs(r.top - o.top - i * live.L.rowH) < 0.01 && Math.abs(r.width - live.L.parentW) < 0.01;
+    });
+  })());
+  t("menus and rows carry the ARIA roles, and only rows with a submenu say so", (() => {
+    const rows = [...document.querySelectorAll("#mMain > div > [data-row]")];
+    return el("mMain").getAttribute("role") === "menu" && rows.length === 8 && rows.every((n, i) =>
+      n.getAttribute("role") === "menuitem" && (n.getAttribute("aria-haspopup") === "menu") === E.hasSub(i) &&
+      n.hasAttribute("aria-expanded") === E.hasSub(i));
+  })());
+});
+</script>
+</body>
+</html>
