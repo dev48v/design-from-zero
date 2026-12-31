@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DesignFromZero &middot; Day 85 &mdash; Justified Photo Gallery</title>
+<style>
+  :root { --ink:#0f172a; --sub:#475569; --line:#e2e8f0; --bg:#f8fafc; --accent:#0f766e; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"Inter",system-ui,sans-serif; margin:0; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1152px; margin:0 auto; padding:16px; }
+  @media (min-width:768px){ .wrap { padding:24px; } }
+  header { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+  .kicker { font-size:12px; font-weight:800; letter-spacing:.16em; color:var(--accent); margin:0 0 8px; }
+  h1 { font-size:19px; line-height:1.5; font-weight:900; margin:0 0 12px; }
+  @media (min-width:768px){ h1 { font-size:22px; } }
+  h2 { font-size:24px; font-weight:900; margin:0 0 8px; }
+  h3 { font-size:19px; font-weight:800; margin:20px 0 6px; }
+  p { line-height:1.6; margin:0 0 12px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tabs button { font:inherit; font-size:14px; font-weight:600; padding:8px 20px; border:0; border-radius:8px; background:#f1f5f9; cursor:pointer; }
+  .tabs button.tab-active { background:#0f172a; color:#fff; }
+  .hidden { display:none; }
+  .card { background:#fff; border-radius:16px; box-shadow:0 1px 3px rgba(15,23,42,.12); padding:20px; min-width:0; }
+  .stack > * + * { margin-top:20px; }
+  .grid2 { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:900px){ .grid2 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .lbl { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; margin:0 0 8px; }
+  .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; margin:0; }
+  .note { font-size:12.5px; color:#475569; margin:8px 0 0; line-height:1.55; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:11.5px; overflow-x:auto; line-height:1.35; margin:0; white-space:pre; }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:4px; font-size:.92em; }
+  .tblwrap { overflow-x:auto; }
+  table.num { border-collapse:collapse; width:100%; min-width:560px; }
+  table.num td, table.num th { padding:4px 9px; font-variant-numeric:tabular-nums; }
+  table.num th { font-size:11px; letter-spacing:.05em; color:#64748b; text-align:right; font-weight:700; }
+  table.num th:first-child, table.num td:first-child { text-align:left; }
+  table.num td { text-align:right; font-size:12.5px; border-top:1px solid var(--line); }
+  table.num td { white-space:nowrap; }
+  table.num td.txt { text-align:left; }
+  tr.here td { background:#f0fdfa; font-weight:700; }
+  tr.dim td { color:#94a3b8; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; }
+  .pill.good { background:#dcfce7; color:#166534; }
+  .pill.bad { background:#fee2e2; color:#991b1b; }
+  .ok { color:#166534; font-weight:800; }
+  .warn { color:#991b1b; font-weight:800; }
+  #selftest div { display:grid; grid-template-columns:52px 1fr; gap:8px; font-size:12.5px; padding:3px 0; border-top:1px solid var(--line); align-items:start; }
+  #selftest div span.m { grid-column:2; font-size:11.5px; color:#64748b; }
+  .ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
+  .ctl input[type=range] { flex:1; min-width:150px; }
+  .ctl input[type=number] { width:74px; font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:7px; }
+  .ctl button { font:inherit; font-size:13px; font-weight:700; padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  .synth { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:10px 14px; font-size:13px; line-height:1.55; margin:0 0 20px; }
+  fieldset { border:0; margin:0 0 12px; padding:0; display:flex; gap:6px 8px; flex-wrap:wrap; align-items:center; min-width:0; }
+  fieldset legend { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; padding:0; margin:0 0 6px; }
+  fieldset label { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  fieldset label:has(input:checked) { background:#f0fdfa; border-color:#0f766e; }
+  fieldset input { accent-color:#0f766e; margin:0; }
+  .ctl input[type=range] { accent-color:#0f766e; }
+  .ctl .lbl { min-width:118px; }
+  .ctl select { font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:100%; }
+  .ctl output { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; min-width:62px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #0f766e; outline-offset:2px; }
+  .look { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:960px){ .look { grid-template-columns:330px minmax(0,1fr); } }
+  .look .ctl { flex-wrap:nowrap; }
+  .look .ctl .lbl { min-width:74px; }
+  .look .ctl input[type=range] { min-width:60px; }
+  .stage { max-height:640px; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; border:1px solid var(--line); border-radius:12px; background:#fff; padding:10px 6px 10px 8px; }
+  .sheet { position:relative; }
+  .ruler span { position:absolute; left:0; width:34px; font-size:11.5px; font-weight:800; font-variant-numeric:tabular-nums; text-align:right; transform:translateY(-50%); }
+  .ruler span::after { content:""; position:absolute; right:-7px; top:50%; width:3px; height:var(--h); transform:translateY(-50%); border-radius:2px; background:var(--c); }
+  ul.gal { position:absolute; left:44px; top:0; list-style:none; margin:0; padding:0; background:#f1f5f9; }
+  ul.gal li { position:absolute; margin:0; background:#cbd5e1; }
+  ul.gal button { display:block; width:100%; height:100%; margin:0; padding:0; border:0; background:none; cursor:pointer; position:relative; }
+  ul.gal img { display:block; width:100%; height:100%; }
+  ul.gal .no { position:absolute; left:14px; top:14px; padding:1px 6px; border-radius:5px; background:rgba(15,23,42,.72); color:#fff; font-size:11px; font-weight:700; line-height:1.45; }
+  ul.gal li.moved::after, ul.gal li.fresh::after { content:""; position:absolute; z-index:1; inset:-4px; border:4px solid #f59e0b; pointer-events:none; }
+  ul.gal li.fresh::after { border-color:#0f766e; border-style:dashed; }
+  ul.gal button:focus-visible { outline:3px solid #0f172a; outline-offset:-3px; box-shadow:inset 0 0 0 6px #fff; z-index:2; }
+  ul.gal button:focus-visible img { opacity:.86; }
+  .skip { position:absolute; left:-9999px; }
+  .skip:focus { position:static; display:inline-block; margin:0 0 8px; padding:6px 12px; border-radius:8px; background:#0f172a; color:#fff; font-size:13px; font-weight:700; }
+  .said { font-size:14px; font-weight:700; margin:0 0 4px; min-height:1.5em; }
+  .ctl label.chk { display:inline-flex; gap:7px; align-items:center; font-size:13px; font-weight:600; }
+  .ctl label.chk input { accent-color:#0f766e; margin:0; }
+  .trio { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:760px){ .trio { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  .trio figure { margin:0; border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; }
+  .trio figcaption { font-size:13px; font-weight:800; margin:0 0 2px; }
+  .trio .v { font-size:12.5px; margin:0 0 8px; min-height:3em; line-height:1.5; }
+  .trio svg { display:block; width:100%; height:auto; }
+  @media (max-width:759px){ .trio svg { height:430px; } }
+  .card a { color:var(--accent); }
+  .sw { display:inline-flex; gap:14px; flex-wrap:wrap; font-size:12.5px; margin:0 0 10px; }
+  .sw i { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:5px; }
+  .hist { display:grid; gap:10px; }
+  .plot { position:relative; }
+  .plot svg { display:block; width:100%; }
+  .tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 12px rgba(15,23,42,.14); padding:6px 10px; font-size:12px; line-height:1.45; white-space:nowrap; }
+  .key { display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; margin:0 0 6px; }
+  .key span::before { content:""; display:inline-block; width:18px; height:0; border-top:3px solid var(--c); vertical-align:middle; margin-right:6px; }
+  h2 + .lbl { margin-top:14px; }
+  .tblwrap + .lbl { margin-top:16px; }
+  ul.plain { margin:0 0 4px; padding-left:20px; line-height:1.6; }
+  footer { border-top:1px solid var(--line); margin-top:28px; padding:18px 0 40px; font-size:13px; color:#475569; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">DESIGNFROMZERO &middot; DAY 85</p>
+    <h1>
+      Justified photo gallery &mdash; the shapes in a row decide how tall it is, so
+      filling the page edge to edge is a line-breaking problem.
+    </h1>
+    <div class="tabs">
+      <button id="tabDemo" class="tab-active" onclick="showTab('demo')">Look</button>
+      <button id="tabUnd" onclick="showTab('und')">Understand</button>
+      <button id="tabBuild" onclick="showTab('build')">Build</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<p class="synth">
+  <b>There are no real photos on this page.</b> Every picture is generated by a script
+  in the page, and every measurement comes from synthetic albums: a seeded generator
+  (seed 20260085) picks the shape of each photo at random, 200 albums of 60 photos per
+  mix, with weights I chose (Understand, step 2). The numbers compare layout methods
+  under those assumptions. Unless a line says otherwise the gallery is 1,100 px wide,
+  the target height is 220 px and the gap is 8 px.
+</p>
+
+<section id="demo" class="stack">
+  <div class="card">
+    <h2>Full rows, nothing cut</h2>
+    <div class="look"><div>
+    <p>
+      Each picture has a white mark in all four corners. If you can see all four,
+      nothing was cropped. The numbers on the left are row heights. Change the
+      method, then add a photo and see which rows move.
+    </p>
+    <fieldset>
+      <legend>WHERE TO BREAK THE ROWS</legend>
+      <label><input type="radio" name="met" value="fill" /> Greedy</label>
+      <label><input type="radio" name="met" value="nearest" /> Greedy, closer of two</label>
+      <label><input type="radio" name="met" value="optimal" checked /> Optimal</label>
+    </fieldset>
+    <fieldset>
+      <legend>THE LAST ROW</legend>
+      <label><input type="radio" name="last" value="left" checked /> May stay short</label>
+      <label><input type="radio" name="last" value="stretch" /> Full width too</label>
+    </fieldset>
+    <div class="ctl">
+      <label class="lbl" style="margin:0" for="cW">WIDTH</label>
+      <input type="range" id="cW" min="120" max="700" step="1" value="700" />
+      <output id="nW"></output>
+    </div>
+    <div class="ctl">
+      <label class="lbl" style="margin:0" for="cT">TARGET</label>
+      <input type="range" id="cT" min="60" max="260" step="5" value="150" />
+      <output id="nT"></output>
+    </div>
+    <div class="ctl">
+      <label class="lbl" style="margin:0" for="cG">GAP</label>
+      <input type="range" id="cG" min="0" max="24" step="1" value="8" />
+      <output id="nG"></output>
+    </div>
+    <div class="ctl" style="flex-wrap:wrap">
+      <button type="button" id="bAdd">Add a photo</button>
+      <button type="button" id="bAdd5">Add 5</button>
+      <button type="button" id="bPano">Add a panorama</button>
+    </div>
+    <div class="ctl" style="flex-wrap:wrap">
+      <label class="chk"><input type="checkbox" id="cKeep" /> Finished rows stay put when I add</label>
+    </div>
+    <div class="ctl" style="flex-wrap:wrap">
+      <button type="button" id="bLoad">Load the pictures again</button>
+      <label class="chk"><input type="checkbox" id="cKnown" checked /> Sizes known in advance</label>
+    </div>
+    <div class="ctl" style="flex-wrap:wrap">
+      <select id="cMix" aria-label="Kind of album"></select>
+      <button type="button" id="bNew">Another album</button>
+    </div>
+    </div><div>
+    <p class="said" role="status" id="said"></p>
+    <p class="note" style="margin:0 0 8px" id="sub"></p>
+    <a class="skip" href="#afterGal">Skip the pictures</a>
+    <div class="stage" id="stage"><div class="sheet" id="sheet">
+      <div class="ruler" id="ruler" aria-hidden="true"></div>
+      <ul class="gal" id="gal" aria-label="Generated pictures"></ul>
+    </div></div>
+    <p class="note" id="pick">Select a picture to see what whole pixels did to it.</p>
+    </div></div>
+    <p class="note" id="afterGal" tabindex="-1">
+      Orange frame: this picture was already here and its box changed. Dashed green frame:
+      new. Keyboard: Tab goes through the pictures in reading order, left to right and
+      then down, because that is also their order in the document. I picked the opening
+      album from the generator's output because every effect shows up in it; Another
+      album gives you one I did not pick.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>The same album, three ways</h2>
+    <p>
+      These maps follow the box above: same photos, width, target and gap, so you can
+      compare the methods without switching.
+    </p>
+    <p class="sw" id="sw"></p>
+    <div class="trio" id="trio"></div>
+  </div>
+
+  <div class="card">
+    <h2>The scores</h2>
+    <p class="lbl">HOW FAR THE ROWS ARE FROM THE TARGET, 220 PX</p>
+    <div class="tblwrap"><table class="num" id="tScore"></table></div>
+    <p class="lbl">AFTER ADDING PHOTOS AT THE END: FINISHED ROWS THAT CHANGED, MIXED ALBUM</p>
+    <div class="tblwrap"><table class="num" id="tAppend"></table></div>
+    <p class="note">
+      200 synthetic albums of 60 photos per mix. Typical error is the root mean square
+      distance from the target over all full rows. Worst row and height spread (tallest
+      minus shortest full row) are averages over the albums. Squared error is the total
+      that the optimal method minimises, per album.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Self-check</h2>
+    <p class="note" style="margin:0 0 10px">
+      Running in your browser now, against the same engine that lays out the gallery
+      above and fills every table on this page.
+    </p>
+    <div id="selftest"><p class="note">Measuring.</p></div>
+  </div>
+</section>
+
+<section id="und" class="stack hidden">
+
+  <div class="card">
+    <h2>Step 1 &mdash; a row has exactly one height</h2>
+    <p>
+      If a photo keeps its shape, its width is its height times its ratio, width over
+      height. Photos in one row share a height, so the row is as wide as that height
+      times the sum of the ratios, plus the gaps. Set that equal to the width of the
+      page and only one height is left: the width without the gaps, divided by the sum
+      of the ratios. You cannot choose it. The only thing you can choose is where the
+      row ends, and every photo you add makes the row shorter. That is the same choice
+      a typesetter has with words and lines.
+    </p>
+    <div class="tblwrap"><table class="num" id="tRow"></table></div>
+    <p class="note">
+      How this differs from the Pinterest masonry of Day 41: there the columns have a fixed width and
+      each photo drops into the shortest column, here the photos stay in reading order
+      and the row height is what gives.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 &mdash; where the albums come from</h2>
+    <p>
+      I have no collection of real albums to measure, so the page makes them up. A photo
+      here is only a width and a height. The generator draws each shape independently,
+      with the weights in the table, so it knows nothing about bursts of similar shots
+      or a day of nothing but portraits. The fifth mix has no standard shapes at all: any
+      ratio from 0.60 to 2.00 is equally likely, like photos that were all cropped
+      freely. The weights are my guess and not a survey. If your albums look
+      different, trust the direction of a result more than its last digit.
+    </p>
+    <div class="tblwrap"><table class="num" id="tMix"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Step 3 &mdash; greedy, and one line that fixes most of it</h2>
+    <p>
+      The obvious method fills one row at a time: add photos until the row is no taller than
+      the target, close it, start the next. It never looks back, and it has a bias. A
+      row only closes once it is at or below the target, so nearly every error points the same
+      way, and the rows average <b data-v="s.mixed.fill.desk.mean">195.3 px</b> for a target of 220.
+      One extra line helps a lot. When the photo that closes the row arrives, compare the
+      row with it and without it, and keep whichever is closer to the target. The average becomes
+      <b data-v="s.mixed.nearest.desk.mean">217.4 px</b> and the typical error drops from
+      <b data-v="s.mixed.fill.desk.rms">29.0 px</b> to <b data-v="s.mixed.nearest.desk.rms">18.2 px</b>.
+    </p>
+    <div class="tblwrap"><table class="num" id="tGreedy"></table></div>
+    <p class="note">
+      Flickr's open-source layout makes a similar comparison when a row falls outside its tolerance band:
+      <a href="https://github.com/flickr/justified-layout/blob/master/lib/row.js">justified-layout, row.js</a>.
+      I use this second version as the greedy to beat, because beating the first one proves little.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 4 &mdash; choosing every break at once</h2>
+    <p>
+      Greedy cannot see what it leaves for the next row. To compare whole layouts, give
+      each row a cost, its distance from the target squared, and add them up. An album of
+      60 photos can be broken in <b data-v="ways">576,460,752,303,423,488</b> ways, one yes or no
+      between each pair of neighbours, so trying them all is out. The way round it: the best layout of the first ten
+      photos ends with some last row, and everything before that row must be the best
+      layout of the photos before it. So work out the best cost for one photo, then two, then three, and each answer
+      needs only the earlier ones. For a 60-photo album that means looking at about
+      <b data-v="looked">423</b> rows.
+    </p>
+    <p class="lbl">TEN PHOTOS, WITH THE LAST ROW FULL WIDTH TOO</p>
+    <div class="tblwrap"><table class="num" id="tTrace"></table></div>
+    <p class="note" id="traceNote"></p>
+    <p class="note">
+      This is dynamic programming, the idea Knuth and Plass published in 1981 for the
+      lines of a paragraph
+      (<a href="https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm">summary on Wikipedia</a>).
+      Their cost has more parts; the way of searching is the same.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 5 &mdash; what it buys, and what it does not</h2>
+    <p>
+      On ordinary albums, not much. Against the careful greedy the total squared error
+      falls by <b data-v="cut.mixed">16.3%</b>, and over ten other seeds by
+      <b data-v="cuts.mixed">15.5% to 17.7%</b>. The worst row does not improve at all:
+      <b data-v="s.mixed.optimal.desk.worst">31.9 px</b> on average against
+      <b data-v="s.mixed.nearest.desk.worst">31.7 px</b>. The optimal layout has the worse worst row in
+      <b data-v="duel.mixed.worse">65</b> of the 200 albums and the better one in
+      <b data-v="duel.mixed.better">64</b>. That is not a bug: a sum of squares will accept one bad
+      row if the others gain enough. Put panoramas in the album and it changes: the error falls by
+      <b data-v="cut.pano">28.4%</b> and the worst row goes from
+      <b data-v="s.pano.nearest.desk.worst">82.1 px</b> to <b data-v="s.pano.optimal.desk.worst">57.5 px</b>, because
+      the rows before a panorama can make room for it.
+    </p>
+    <div class="ctl"><select id="cHist" aria-label="Kind of album in the chart"></select></div>
+    <p class="lbl" id="histTitle"></p>
+    <div class="plot" id="plot"></div>
+    <div class="tblwrap" style="margin-top:10px"><table class="num" id="tHist"></table></div>
+    <p class="note">
+      Look at the first chart again: plain greedy has the narrowest spread of the three on mixed albums,
+      <b data-v="s.mixed.fill.desk.spread">46.1 px</b> between its tallest and shortest row against
+      <b data-v="s.mixed.optimal.desk.spread">54.8 px</b>. Its rows agree with each other. They are just all too short.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 6 &mdash; the last row is where greedy breaks</h2>
+    <p>
+      The photos run out when they run out, so the last row is usually not full. If it
+      must reach the right edge anyway, whatever is left gets blown up. With greedy the
+      last row comes out taller than one and a half targets in
+      <b data-v="s.mixed.nearest.stretch.lastTall">114</b> of 200 albums, and the tallest is
+      <b data-v="s.mixed.nearest.stretch.lastMax">1,956 px</b>: one upright phone photo pulled across
+      the whole page. The usual rule is to leave that row at the target height with
+      space on its right, and that is the default here. If you really need a clean right edge at the
+      bottom too, this is the strongest case for the optimal method. It spreads the
+      problem over the earlier rows, and its tallest last row in 200 albums is
+      <b data-v="s.mixed.optimal.stretch.lastMax">271 px</b>.
+    </p>
+    <div class="tblwrap"><table class="num" id="tLast"></table></div>
+    <p class="note">
+      Even with the loose rule a photo can end up alone on the last row: in
+      <b data-v="s.mixed.optimal.desk.lone">43</b> of 200 mixed albums with the optimal
+      method and <b data-v="s.mixed.nearest.desk.lone">55</b> with the careful greedy. The free last row makes
+      that cost nothing.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 7 &mdash; gaps first, then whole pixels</h2>
+    <p>
+      Gaps do not scale, so they come off the width before you divide. Forget that and a row
+      of five with 8 px gaps runs 32 px too wide. Then the widths have to become whole pixels.
+      Rounding each one on its own looks harmless, but the errors add up: in
+      <b data-v="x.desk.wrong">48.4%</b> of the full rows the total misses the page width by
+      <b data-v="x.desk.off">2 px</b> or less, and in <b data-v="x.desk.over">24.3%</b> of them it is too wide,
+      which is enough to push the last photo onto the next line in a wrapping layout.
+      The fix is to round the place where each photo ends. The last end is the
+      width of the row itself, so the sum is always exact.
+    </p>
+    <div class="tblwrap"><table class="num" id="tPix"></table></div>
+    <p class="note">
+      Whole pixels do bend the shapes a little. Over the mixed albums the largest
+      change in any picture's ratio is <b data-v="x.desk.bend">0.88%</b> at 1,100 px and
+      <b data-v="x.phone.bend">1.43%</b> in a 350 px gallery with a 160 px target. I stretch the picture by that much and cut nothing.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 8 &mdash; the panorama that fits nowhere, and a hole in the cost</h2>
+    <p>
+      On a phone, 350 px wide, a 6:1 panorama alone on a row is 58 px tall. No method can
+      make it taller; you can only crop it, let it scroll sideways, or accept a short row, as I do here. The
+      squared cost has a worse problem. A row cannot be further below the target than
+      the target itself, so a hopeless row costs at most 160 &times; 160 = 25,600, no
+      matter how many photos you stuff into it. In a narrow gallery most rows miss by a lot: two 3:2 photos
+      side by side come out 114 px tall, 46 px short, and thirteen such rows already cost more than one unreadable one. Without a guard, the
+      optimal method put a row under 40 px in <b data-v="crush.camera.count">190</b> of 200
+      albums of mostly 3:2 photos, the shortest at <b data-v="crush.camera.min">0.1 px</b>. So there is one hard rule: a
+      row of two or more photos may not be shorter than half the target.
+    </p>
+    <div class="tblwrap"><table class="num" id="tCrush"></table></div>
+    <p class="lbl">SMALL CASES, 350 PX WIDE, TARGET 160 PX, EVERY ROW FULL WIDTH</p>
+    <div class="tblwrap"><table class="num" id="tCase"></table></div>
+    <p class="note">
+      The last case has no good answer. An upright photo next to a panorama is either 622 px tall
+      on its own or 52 px tall together with it, and my rule picks the tall one.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 9 &mdash; the best layout does not sit still</h2>
+    <p>
+      Now a photo arrives at the end. Greedy decided every finished row without looking
+      ahead, so none of them can change, and none did. The optimal method decides
+      everything together, so one new photo can change rows far above it. Finished rows moved in
+      <b data-v="a.mixed.optimal.1.albums">26</b> of 200 albums after a single photo, up to
+      <b data-v="a.mixed.optimal.1.max">14</b> of them at once, and in
+      <b data-v="a.mixed.optimal.20.albums">83</b> albums after twenty. With a full-width last row it is
+      <b data-v="a.mixed.full.1.albums">165</b> of 200 albums after one photo. If somebody is looking at those pictures, that is
+      a bad trade for a slightly smaller error. The repair is simple: treat finished rows as decided and optimise
+      only what comes after them. Nothing above moves, and with photos arriving 20 at a time it still
+      keeps <b data-v="gain.pano.20">82%</b> of the gain on albums with panoramas and
+      <b data-v="gain.mixed.20">52%</b> on mixed ones.
+    </p>
+    <div class="tblwrap"><table class="num" id="tPaged"></table></div>
+    <p class="note">
+      Squared error per album after all 60 photos have arrived. The first two columns see
+      the whole album; the next two see it in pages and never touch a finished row again.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 10 &mdash; resizing moves everybody</h2>
+    <p>
+      A new width changes every height, and at some widths a break moves. For greedy a break that moves
+      pushes the next one, and that one the next. I narrowed the gallery from 1,100 to 1,000 px in steps
+      of 10 and compared the rows after each step. The careful greedy
+      changed at least one break on <b data-v="r.mixed.nearest.broke">42.7%</b> of the steps and
+      the optimal method on <b data-v="r.mixed.optimal.broke">24.8%</b>. Per step
+      <b data-v="r.mixed.nearest.regrouped">11.7</b> of the 60 photos got new neighbours with the first and
+      <b data-v="r.mixed.optimal.regrouped">8.4</b> with the second. So here the optimal method is
+      the calmer one, the opposite of step 9. Neither is calm enough to resize without the
+      reader losing their place.
+    </p>
+    <div class="tblwrap"><table class="num" id="tResize"></table></div>
+    <p class="note">100 albums per mix, ten steps each.</p>
+  </div>
+
+  <div class="card">
+    <h2>Step 11 &mdash; lay out before a single image has loaded</h2>
+    <p>
+      The layout needs two numbers per photo and no pixels. If the server sends width and
+      height with the list, the page can place every box at once, and each picture
+      then lands in a box that is already right. If it does not, you have to guess and correct. With every
+      unknown photo guessed as 3:2, a picture that was already on screen moved
+      <b data-v="l.guess.moves">12.4</b> times on average while the rest of the album arrived.
+      Leaving unknown photos out until they arrive is worse, <b data-v="l.skip.moves">18.5</b> times.
+      With known sizes it is zero. Untick the box in the demo and load the pictures again to
+      see it.
+    </p>
+    <div class="tblwrap"><table class="num" id="tLoad"></table></div>
+    <p class="note">20 mixed albums, pictures arriving in a shuffled order, optimal method.</p>
+  </div>
+
+  <div class="card">
+    <h2>What this page does not cover</h2>
+    <ul class="plain">
+      <li>Real albums. The shapes are drawn independently from weights I picked.</li>
+      <li>Photos added at the top or in the middle. Every row after that point is up for change, whichever method you use.</li>
+      <li>Cropping. Allowing a little of it would give the rows more freedom. I kept the no-crop rule and did not measure the alternative.</li>
+      <li>Very long albums that only draw the visible part, captions under the photos, and right-to-left pages.</li>
+      <li>Photos stored sideways with a rotation flag. Give the layout the size after rotation.</li>
+      <li>Other costs. A cost that grows without limit for short rows would not need the rule in step 8. I did not measure one.</li>
+    </ul>
+  </div>
+
+</section>
+
+<section id="build" class="stack hidden">
+  <div class="card">
+    <h2>1. One row, one height</h2>
+    <p>
+      A running total of the ratios makes the sum for any row one subtraction.
+      <code>rowHeight</code> is the formula from step 1, and <code>allowed</code> is the guard from
+      step 8. A single photo is always allowed, so there is always an answer.
+    </p>
+    <pre id="code1"></pre>
+  </div>
+  <div class="card">
+    <h2>2. Greedy, both versions</h2>
+    <p>
+      The difference between the two is the line that sets <code>closer</code>. The small
+      <code>TINY</code> is there because 1 + 4/3 + 4/3 + 4/3 comes out as 4.999999999999999 in
+      floating point and not as 5, and a row that hits the target exactly must count as finished.
+    </p>
+    <pre id="code2"></pre>
+  </div>
+  <div class="card">
+    <h2>3. All the breaks at once</h2>
+    <p>
+      The outer loop asks for the best layout of the first <code>j</code> photos, the inner
+      loop tries every place where its last row could start. It can stop early,
+      because once a row is too short, more photos only make it shorter.
+      <code>from</code> remembers the winner so the breaks can be read back from the end.
+    </p>
+    <pre id="code3"></pre>
+  </div>
+  <div class="card">
+    <h2>4. Whole pixels that add up</h2>
+    <p>
+      Round the ends, not the widths. Every photo is within one pixel of its exact width and the
+      last one ends exactly on the edge.
+    </p>
+    <pre id="code4"></pre>
+  </div>
+  <div class="card">
+    <h2>5. Sizes in, boxes out</h2>
+    <p>
+      This function never touches an image or the page. It takes the row ends that
+      are already decided, finds the rest, and stacks the rows.
+    </p>
+    <pre id="code5"></pre>
+  </div>
+  <div class="card">
+    <h2>6. Add photos without moving the ones above</h2>
+    <p>
+      Hand the finished rows back as <code>kept</code>. When the width, the target
+      or the gap changes, forget them and solve again, because everything moves then anyway.
+    </p>
+    <pre id="code6"></pre>
+  </div>
+  <div class="card">
+    <h2>7. A list in reading order</h2>
+    <p>
+      The boxes are positioned, but the document order never changes: photo 1 is the first item, photo 2 the
+      second. So Tab, a screen reader and the eye all go the same way. On a resize I
+      reuse the elements and only change their styles, which also keeps the focus where it was.
+      The <code>width</code> and <code>height</code> attributes carry the natural size.
+    </p>
+    <pre id="code7"></pre>
+    <p class="lbl" style="margin-top:14px">THE MARKUP IT PRODUCES, COPIED FROM THE LIVE GALLERY</p>
+    <pre id="code7b"></pre>
+  </div>
+  <div class="card">
+    <h2>8. Follow the width, not the window</h2>
+    <p>
+      Watch the box the gallery lives in, since a sidebar can change it without the
+      window changing. Skip the callback when the width is the same, because your own layout changes the height.
+      If the box scrolls, reserve the scrollbar's space with
+      <code>scrollbar-gutter: stable</code>, so a scrollbar that appears does not change the width you
+      just solved for.
+    </p>
+    <pre id="code8"></pre>
+  </div>
+  <div class="card">
+    <h2>9. Count what moved</h2>
+    <p>
+      Everything on this page about stability comes from comparing boxes before and after.
+      It is also a good test to keep in your own project.
+    </p>
+    <pre id="code9"></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">
+      DesignFromZero &middot; Day 85 &middot; Justified photo gallery. Related days:
+      <a href="day41-pinterest-masonry.html">Pinterest masonry</a>,
+      <a href="day42-image-lightbox.html">the image lightbox</a>,
+      <a href="day16-skeleton-loader.html">the skeleton loader</a>.
+    </p>
+  </div>
+</footer>
+</div>
+
+<script>
+// ===== ENGINE:BEGIN =====
+// ======================================================================
+// Justified photo rows: every row the full width, no photo cut.
+//
+// Five parts, none of which touch a screen:
+//
+//   1. ROW      how tall a row must be so that its photos fill the width
+//   2. BREAKS   where the rows end: two greedy rules and the best answer
+//   3. PIXELS   whole-pixel widths that add up to the width exactly
+//   4. ALBUMS   a seeded generator of synthetic albums (sizes, no pictures)
+//   5. SCORES   what each method does to those albums
+//
+// A photo is { w, h }, its natural size. All lengths are CSS pixels.
+// ======================================================================
+const ENGINE = (() => {
+
+  // ------------------------------------------------------------- settings
+  // floor   a row of two or more photos may not be shorter than this share
+  //         of the target height
+  // last    "left" leaves an unfinished last row at the target height,
+  //         "stretch" pulls it to the full width like every other row
+  // kept    row ends that are already decided and must not change
+  const DEFAULTS = { width: 1100, gap: 8, target: 220, floor: 0.5, last: "left", method: "optimal", kept: [] };
+  const METHODS = ["fill", "nearest", "optimal"];
+  function settings(over) { return Object.assign({}, DEFAULTS, over || {}); }
+
+  // Fractions such as 4/3 are not exact in floating point. Two heights closer
+  // than this are the same height, and a value this close to a half is a half.
+  const TINY = 1e-9;
+  function round(v) { return Math.floor(v + 0.5 + TINY); }
+
+  // -------------------------------------------------------------- one row
+  // sums[i] = total of width / height over the first i photos, so the total
+  // for any row is one subtraction.
+  function ratioSums(photos) {
+    const sums = [0];
+    for (const p of photos) sums.push(sums[sums.length - 1] + p.w / p.h);
+    return sums;
+  }
+
+  // The one height at which photos i to j-1 fill the width: the gaps take
+  // their share first, and the ratios divide what is left.
+  function rowHeight(sums, i, j, o) {
+    return (o.width - (j - i - 1) * o.gap) / (sums[j] - sums[i]);
+  }
+
+  // May these photos share a row? One photo alone always may, however short
+  // or tall it comes out, or some albums would have no answer at all.
+  function allowed(i, j, h, o) {
+    return j - i === 1 || h > o.floor * o.target - TINY;
+  }
+
+  // ------------------------------------------------------- greedy breaks
+  // Add photos until the row is no taller than the target, then close it.
+  // "fill" keeps the photo that did it. "nearest" compares the row with and
+  // without that photo and takes whichever is closer to the target.
+  function greedyBreaks(sums, start, o) {
+    const n = sums.length - 1, breaks = [];
+    let i = start, j = start + 1;
+    while (i < n) {
+      const h = rowHeight(sums, i, j, o);
+      if (h > o.target + TINY && j < n) { j += 1; continue; }
+      if (h <= o.target + TINY && j - i > 1) {
+        const before = rowHeight(sums, i, j - 1, o);
+        const closer = o.method === "nearest" && before - o.target < o.target - h - TINY;
+        if (closer || !allowed(i, j, h, o)) j -= 1;
+      }
+      breaks.push(j);
+      i = j;
+      j = i + 1;
+    }
+    return breaks;
+  }
+
+  // ------------------------------------------------------ all the breaks
+  // What a row costs: its distance from the target height, squared. An
+  // unfinished last row under the "left" rule is free.
+  function rowCost(j, n, h, o) {
+    if (j === n && o.last === "left" && h > o.target - TINY) return 0;
+    return (h - o.target) * (h - o.target);
+  }
+
+  // best[j] = the smallest total cost of the first j photos over every way
+  // of breaking them. The last of those rows starts at some photo i, and
+  // whatever comes before i must itself be the best for i photos.
+  function optimalBreaks(sums, start, o) {
+    const n = sums.length - 1, best = [], from = [];
+    let looked = 0;
+    best[start] = 0;
+    for (let j = start + 1; j <= n; j++) {
+      best[j] = Infinity;
+      for (let i = j - 1; i >= start; i--) {
+        const h = rowHeight(sums, i, j, o);
+        if (!allowed(i, j, h, o)) break;     // one more photo only makes it shorter
+        looked += 1;
+        const total = best[i] + rowCost(j, n, h, o);
+        if (total < best[j] - TINY) { best[j] = total; from[j] = i; }
+      }
+    }
+    const breaks = [];
+    for (let j = n; j > start; j = from[j]) breaks.unshift(j);
+    return { breaks: breaks, best: best, from: from, looked: looked };
+  }
+
+  // -------------------------------------------------------- whole pixels
+  // Split `space` in proportion to the ratios. Round the place where each
+  // photo ENDS, not its width: the last end is the space itself, so when
+  // that is a whole number nothing can be left over.
+  function shareOut(ratios, space) {
+    const total = ratios.reduce((a, b) => a + b, 0), widths = [];
+    let run = 0, edge = 0;
+    for (const r of ratios) {
+      run += r;
+      const end = round(space * run / total);
+      widths.push(end - edge);
+      edge = end;
+    }
+    return widths;
+  }
+
+  // ----------------------------------------------------------- the layout
+  // Sizes in, boxes out. No image has to exist for this to run. A box is
+  // never less than one pixel tall, however hopeless the row.
+  function layout(photos, over) {
+    const o = settings(over), n = photos.length, sums = ratioSums(photos);
+    const start = o.kept.length ? o.kept[o.kept.length - 1] : 0;
+    const tail = o.method === "optimal" ? optimalBreaks(sums, start, o).breaks : greedyBreaks(sums, start, o);
+    const breaks = o.kept.concat(tail), rows = [], boxes = [];
+    let y = 0, cost = 0;
+    breaks.forEach((j, r) => {
+      const i = r ? breaks[r - 1] : 0, exact = rowHeight(sums, i, j, o);
+      const loose = j === n && o.last === "left" && exact > o.target + TINY;
+      const h = Math.max(1, loose ? o.target : round(exact));
+      const space = loose ? o.target * (sums[j] - sums[i]) : o.width - (j - i - 1) * o.gap;
+      let x = 0;
+      for (const w of shareOut(photos.slice(i, j).map((p) => p.w / p.h), space)) {
+        boxes.push({ x: x, y: y, w: w, h: h });
+        x += w + o.gap;
+      }
+      cost += rowCost(j, n, exact, o);
+      // full: reaches the right edge.  done: more photos need not touch it
+      rows.push({ from: i, to: j, y: y, h: h, exact: exact, full: !loose, done: j < n || (o.last === "left" && !loose) });
+      y += h + o.gap;
+    });
+    return { breaks: breaks, rows: rows, boxes: boxes, cost: cost, height: Math.max(0, y - o.gap) };
+  }
+
+  // Row ends that can be handed back as `kept` when more photos arrive.
+  function finished(L) { return L.rows.filter((r) => r.done).map((r) => r.to); }
+
+  // Which rows of `before` hold a photo whose box is different in `after`?
+  function movedRows(before, after) {
+    const out = [];
+    before.rows.forEach((r, k) => {
+      for (let i = r.from; i < r.to; i++) {
+        const a = before.boxes[i], b = after.boxes[i];
+        if (a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h) { out.push(k); return; }
+      }
+    });
+    return out;
+  }
+
+  // ------------------------------------------------------ synthetic albums
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), 1 | t);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const GEN = { seed: 20260085, albums: 200, n: 60 };
+
+  // [width, height, weight in percent]. The weights are assumptions.
+  const MIXES = [
+    { id: "mixed",  name: "Mixed album",            shapes: [[3, 2, 30], [4, 3, 20], [16, 9, 10], [1, 1, 10], [3, 4, 15], [2, 3, 10], [9, 16, 5]] },
+    { id: "phone",  name: "Mostly portrait",        shapes: [[3, 4, 50], [9, 16, 20], [4, 3, 20], [1, 1, 10]] },
+    { id: "camera", name: "Mostly 3:2 landscape",   shapes: [[3, 2, 80], [2, 3, 20]] },
+    { id: "pano",   name: "Mixed, with panoramas",  shapes: [[3, 2, 30], [4, 3, 20], [16, 9, 10], [1, 1, 10], [3, 4, 15], [2, 3, 5], [3, 1, 5], [6, 1, 5]] },
+    { id: "crop",   name: "Free crops",             shapes: null }     // any ratio from 0.60 to 2.00
+  ];
+
+  function makeAlbum(mix, k, n, seed) {
+    const m = MIXES.findIndex((q) => q.id === mix), shapes = MIXES[m].shapes, out = [];
+    const rnd = mulberry32(((seed === undefined ? GEN.seed : seed) + 7919 * k + 104729 * m) >>> 0);
+    for (let i = 0; i < n; i++) {
+      if (!shapes) { out.push({ w: 600 + 10 * Math.floor(rnd() * 141), h: 1000 }); continue; }
+      let v = rnd() * 100, q = 0;
+      while (v >= shapes[q][2]) { v -= shapes[q][2]; q += 1; }
+      out.push({ w: shapes[q][0] * 240, h: shapes[q][1] * 240 });
+    }
+    return out;
+  }
+
+  function makeAlbums(mix, n, seed, count) {
+    const out = [];
+    for (let k = 0; k < (count || GEN.albums); k++) out.push(makeAlbum(mix, k, n || GEN.n, seed));
+    return out;
+  }
+
+  // --------------------------------------------------------------- scores
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+  // Row heights. Only rows that reach the right edge count. `worst` is the
+  // row furthest from the target, averaged over the albums.
+  function score(albums, over) {
+    const o = settings(over), heights = [], worst = [], spread = [], cost = [], last = [];
+    let lone = 0;
+    for (const photos of albums) {
+      const L = layout(photos, o), h = L.rows.filter((r) => r.full).map((r) => r.exact);
+      const end = L.rows[L.rows.length - 1];
+      heights.push(...h);
+      worst.push(Math.max(...h.map((v) => Math.abs(v - o.target))));
+      spread.push(Math.max(...h) - Math.min(...h));
+      cost.push(L.cost);
+      last.push(end.exact);
+      if (!end.full && end.to - end.from === 1) lone += 1;
+    }
+    last.sort((a, b) => a - b);
+    return { heights: heights, mean: mean(heights), rms: Math.sqrt(mean(heights.map((v) => (v - o.target) * (v - o.target)))),
+             worst: mean(worst), worstOf: worst, worstMax: Math.max(...worst), spread: mean(spread), cost: mean(cost), lone: lone,
+             lastMedian: last[Math.floor((last.length - 1) / 2)], lastMax: last[last.length - 1],
+             lastTall: last.filter((v) => v > 1.5 * o.target).length };
+  }
+
+  // Lay out the first `n` photos, add `add` more, count the finished rows
+  // that changed. keep: hand the finished rows back as decided.
+  function appendScore(albums, over, n, add, keep) {
+    const o = settings(over), moved = [];
+    for (const photos of albums) {
+      const a = layout(photos.slice(0, n), o);
+      const b = layout(photos.slice(0, n + add), keep ? Object.assign({}, o, { kept: finished(a) }) : o);
+      moved.push(movedRows(a, b).filter((k) => a.rows[k].done).length);
+    }
+    return { mean: mean(moved), max: Math.max(...moved), albums: moved.filter((m) => m > 0).length };
+  }
+
+  // The album arrives `batch` photos at a time and finished rows are kept.
+  function pagedScore(albums, over, batch) {
+    const o = settings(over), cost = [];
+    for (const photos of albums) {
+      let kept = [], L = null;
+      for (let n = batch; n <= photos.length; n += batch) {
+        L = layout(photos.slice(0, n), Object.assign({}, o, { kept: kept }));
+        kept = finished(L);
+      }
+      cost.push(L.cost);
+    }
+    return { cost: mean(cost) };
+  }
+
+  // Narrow the gallery step by step. broke: steps on which any break moved.
+  // regrouped: photos per step that ended up in a row with other neighbours.
+  function resizeScore(albums, over, from, to, step) {
+    let steps = 0, broke = 0, regrouped = 0;
+    for (const photos of albums) {
+      let prev = null;
+      for (let w = from; w >= to; w -= step) {
+        const L = layout(photos, Object.assign({}, over, { width: w }));
+        if (prev) {
+          const old = new Set(prev.rows.map((r) => r.from + "-" + r.to));
+          const c = L.rows.filter((r) => !old.has(r.from + "-" + r.to)).reduce((s, r) => s + r.to - r.from, 0);
+          steps += 1;
+          if (c) broke += 1;
+          regrouped += c;
+        }
+        prev = L;
+      }
+    }
+    return { steps: steps, broke: broke, regrouped: regrouped / steps };
+  }
+
+  // Images arrive in a shuffled order. How often does a picture that is
+  // already on screen move?   known: every size was known from the start
+  // guess: 3:2 until it arrives   skip: left out until it arrives
+  function loadScore(albums, over, mode, seed) {
+    let moves = 0, arrivals = 0, photosSeen = 0;
+    albums.forEach((photos, k) => {
+      const n = photos.length, order = photos.map((p, i) => i), rnd = mulberry32((seed + 7919 * k) >>> 0);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1)), t = order[i];
+        order[i] = order[j]; order[j] = t;
+      }
+      const here = new Set();
+      let prev = null;
+      for (const a of order) {
+        here.add(a);
+        const ids = mode === "skip" ? photos.map((p, i) => i).filter((i) => here.has(i)) : photos.map((p, i) => i);
+        const L = layout(ids.map((i) => (mode === "guess" && !here.has(i) ? { w: 3, h: 2 } : photos[i])), over);
+        const at = {};
+        ids.forEach((i, q) => { at[i] = L.boxes[q]; });
+        if (prev) {
+          let c = 0;
+          for (const i of here) {
+            if (i !== a && ["x", "y", "w", "h"].some((s) => at[i][s] !== prev[i][s])) c += 1;
+          }
+          moves += c;
+          if (c) arrivals += 1;
+        }
+        prev = at;
+      }
+      photosSeen += n;
+    });
+    return { arrivals: arrivals / albums.length, moves: moves / photosSeen };
+  }
+
+  // What if every width were rounded on its own? And how far does rounding
+  // bend a picture's shape in the version used here?
+  function pixelScore(albums, over) {
+    const o = settings(over);
+    let rows = 0, wrong = 0, over1 = 0, off = 0, bend = 0;
+    for (const photos of albums) {
+      const L = layout(photos, o);
+      for (const r of L.rows) {
+        for (let i = r.from; i < r.to; i++) {
+          bend = Math.max(bend, Math.abs(L.boxes[i].w / L.boxes[i].h / (photos[i].w / photos[i].h) - 1));
+        }
+        if (!r.full) continue;
+        let sum = (r.to - r.from - 1) * o.gap;
+        for (let i = r.from; i < r.to; i++) sum += round(r.exact * photos[i].w / photos[i].h);
+        rows += 1;
+        if (sum !== o.width) wrong += 1;
+        if (sum > o.width) over1 += 1;
+        off = Math.max(off, Math.abs(sum - o.width));
+      }
+    }
+    return { rows: rows, wrong: wrong, over: over1, off: off, bend: bend };
+  }
+
+  return { DEFAULTS: DEFAULTS, METHODS: METHODS, settings: settings, round: round, ratioSums: ratioSums, rowHeight: rowHeight,
+           allowed: allowed, greedyBreaks: greedyBreaks, rowCost: rowCost, optimalBreaks: optimalBreaks, shareOut: shareOut,
+           layout: layout, finished: finished, movedRows: movedRows, mulberry32: mulberry32, GEN: GEN, MIXES: MIXES,
+           makeAlbum: makeAlbum, makeAlbums: makeAlbums, score: score, appendScore: appendScore, pagedScore: pagedScore,
+           resizeScore: resizeScore, loadScore: loadScore, pixelScore: pixelScore };
+})();
+// ===== ENGINE:END =====
+</script>
+
+<script>
+const el = (id) => document.getElementById(id);
+const E = ENGINE;
+function showTab(name) {
+  const tabs = { demo: "tabDemo", und: "tabUnd", build: "tabBuild" };
+  for (const t in tabs) {
+    el(t).classList.toggle("hidden", t !== name);
+    el(tabs[t]).classList.toggle("tab-active", t === name);
+  }
+  if (name === "und") drawHist();
+}
+function table(id, head, rows) {
+  el(id).innerHTML =
+    "<tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" +
+    rows.map((r) => "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" +
+      r.cells.map((c, i) => "<td" + (i === 0 ? ' class="txt"' : "") + ">" + c + "</td>").join("") + "</tr>").join("");
+}
+const NAMES = { fill: "Greedy", nearest: "Greedy, closer of two", optimal: "Optimal" };
+const COLORS = { fill: "#c2410c", nearest: "#6d5bd0", optimal: "#0d9488" };
+const mixName = (id) => E.MIXES.find((m) => m.id === id).name;
+const px = (v) => Math.round(v).toLocaleString("en-US") + " px";
+const px1 = (v) => v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " px";
+const pct = (v) => (100 * v).toFixed(1) + "%";
+const num = (v) => Math.round(v).toLocaleString("en-US");
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+// ------------------------------------------------------------- the pictures
+// Little landscapes drawn from a seed. Generated, every one of them.
+const SKIES = [["#fde68a", "#fb923c", "#fff7ed", "#c2744f", "#8a4b3c", "#4a2a2f"], ["#bae6fd", "#e0f2fe", "#fef9c3", "#7fa7b8", "#4d7c78", "#1f4d47"],
+  ["#c7d2fe", "#fbcfe8", "#fff1f2", "#9a8fc0", "#6b5b95", "#352f5b"], ["#0f2747", "#3b5b8c", "#f8fafc", "#2b4569", "#1c3150", "#0b182c"],
+  ["#99f6e4", "#ecfccb", "#fefce8", "#74b49b", "#3f8468", "#1d4d3c"], ["#fecaca", "#fee2e2", "#ffffff", "#d08c8c", "#a35d6a", "#5b2e40"]];
+function scene(photo, seed) {
+  const rnd = E.mulberry32(seed), H = 300, W = Math.round(300 * photo.w / photo.h);
+  const c = SKIES[Math.floor(rnd() * SKIES.length)], kind = Math.floor(rnd() * 4);
+  const hill = (base, amp, len, ph) => {
+    let d = "M0 300";
+    for (let x = 0; x <= W + 10; x += 10) d += "L" + x + " " + (base - amp * (Math.sin(x / len + ph) + 0.45 * Math.sin(x / (len * 0.37) + ph * 2.1))).toFixed(1);
+    return d + "L" + (W + 10) + " 300Z";
+  };
+  let g = '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient></defs>' +
+    '<rect width="' + W + '" height="300" fill="url(#s)"/>' +
+    '<circle cx="' + (W * (0.25 + 0.5 * rnd())).toFixed(0) + '" cy="' + (60 + 60 * rnd()).toFixed(0) + '" r="' + (18 + 16 * rnd()).toFixed(0) + '" fill="' + c[2] + '"/>' +
+    '<path fill="' + c[3] + '" d="' + hill(180, 26, 60 + 40 * rnd(), 6 * rnd()) + '"/>';
+  if (kind === 0) {                                            // a town
+    for (let x = -8; x < W; x += 26 + Math.floor(rnd() * 16)) {
+      const h = 50 + rnd() * 90;
+      g += '<rect x="' + x + '" y="' + (262 - h).toFixed(0) + '" width="24" height="' + h.toFixed(0) + '" fill="' + c[4] + '"/>';
+      for (let y = 270 - h; y < 245; y += 16) g += '<rect x="' + (x + (rnd() < 0.5 ? 5 : 14)) + '" y="' + y.toFixed(0) + '" width="5" height="7" fill="' + c[2] + '" opacity=".75"/>';
+    }
+  } else if (kind === 1) {                                     // water and a sail
+    const x = Math.round(W * (0.25 + 0.5 * rnd()));
+    g += '<rect y="205" width="' + W + '" height="95" fill="' + c[4] + '"/><path fill="' + c[2] + '" d="M' + x + ' 150v62h-34z"/><path fill="' + c[5] + '" d="M' + (x - 40) + ' 216h56l-10 14h-36z"/>';
+  } else {
+    g += '<path fill="' + c[4] + '" d="' + hill(222, 18, 45 + 30 * rnd(), 6 * rnd()) + '"/>';
+    if (kind === 2) for (let x = 6 + rnd() * 20; x < W; x += 24 + rnd() * 34) {   // trees
+      const h = 40 + rnd() * 50;
+      g += '<path fill="' + c[5] + '" d="M' + x.toFixed(0) + " " + (268 - h).toFixed(0) + "l15 " + h.toFixed(0) + 'h-30z"/>';
+    }
+  }
+  g += '<path fill="' + c[5] + '" d="' + hill(270, 9, 50, 6 * rnd()) + '"/>';
+  const q = 24, m = 9;                                          // the four corner marks
+  g += '<path fill="none" stroke="#fff" stroke-width="5" d="M' + m + " " + (m + q) + "V" + m + "h" + q + "M" + (W - m - q) + " " + m + "h" + q + "v" + q +
+    "M" + (W - m) + " " + (H - m - q) + "v" + q + "h-" + q + "M" + (m + q) + " " + (H - m) + "h-" + q + "v-" + q + '"/>';
+  return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + photo.w + '" height="' + photo.h +
+    '" viewBox="0 0 ' + W + ' 300" preserveAspectRatio="none">' + g + "</svg>");
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+function shape(p) { const g = gcd(p.w, p.h); return p.h / g > 16 ? (p.w / p.h).toFixed(2) + ":1" : p.w / g + ":" + p.h / g; }
+
+// -------------------------------------------------------------- the gallery
+const demo = { mix: "pano", album: 36742, photos: [], o: { width: 664, target: 150, gap: 8, last: "left", method: "optimal", kept: [] },
+               L: null, moved: new Set(), fresh: new Set(), loaded: null, run: 0, jumps: 0, auto: true };
+const START = 20, RULER = 44;
+
+function showBoxes(L) {
+  const list = el("gal");
+  L.boxes.forEach((b, i) => {
+    const s = list.children[i].style;
+    s.left = b.x + "px"; s.top = b.y + "px"; s.width = b.w + "px"; s.height = b.h + "px";
+  });
+  list.style.width = demo.o.width + "px";
+  list.style.height = L.height + "px";
+}
+function addItems() {
+  const list = el("gal");
+  for (let i = list.children.length; i < demo.photos.length; i++) {
+    const p = demo.photos[i], li = document.createElement("li"), b = document.createElement("button");
+    const img = new Image(), no = document.createElement("span");
+    b.type = "button";
+    b.setAttribute("aria-label", "Picture " + (i + 1) + ", generated, " + shape(p).replace(":", " by "));
+    img.alt = ""; img.width = p.w; img.height = p.h;
+    img.src = scene(p, demo.album * 1009 + i);
+    no.className = "no"; no.textContent = i + 1; no.setAttribute("aria-hidden", "true");
+    b.append(img, no);
+    b.addEventListener("click", () => pick(i));
+    li.append(b);
+    list.append(li);
+  }
+}
+
+// How far a row is from the target: blue is too short, orange too tall.
+const TINTS = [["#1d4ed8", "more than 25% short"], ["#7aa2ef", "10 to 25% short"], ["#94a3b8", "within 10%"], ["#eba05c", "10 to 25% tall"], ["#b45309", "more than 25% tall"]];
+function tint(h, t) { const d = h / t - 1; return TINTS[d < -0.25 ? 0 : d < -0.1 ? 1 : d <= 0.1 ? 2 : d <= 0.25 ? 3 : 4][0]; }
+
+// Before a picture has arrived its size may be unknown; then it is guessed.
+function knownSizes() {
+  if (!demo.loaded || el("cKnown").checked) return demo.photos;
+  return demo.photos.map((p, i) => (demo.loaded.has(i) ? p : { w: 3, h: 2 }));
+}
+function render() {
+  const o = demo.o, L = demo.L = E.layout(knownSizes(), o);
+  addItems();
+  showBoxes(L);
+  el("sheet").style.height = L.height + "px";
+  el("ruler").innerHTML = L.rows.map((r) => '<span style="top:' + (r.y + r.h / 2) + "px;--h:" + r.h + "px;--c:" + tint(r.h, o.target) + '">' + r.h + "</span>").join("");
+  [...el("gal").children].forEach((li, i) => {
+    li.classList.toggle("moved", demo.moved.has(i));
+    li.classList.toggle("fresh", demo.fresh.has(i));
+  });
+  el("cW").value = o.width; el("cT").value = o.target; el("cG").value = o.gap;
+  el("nW").textContent = o.width + " px"; el("nT").textContent = o.target + " px"; el("nG").textContent = o.gap + " px";
+  el("sub").textContent = plural(demo.photos.length, "picture") + ". " + summary(L);
+  drawTrio();
+}
+function summary(L) {
+  const full = L.rows.filter((r) => r.full), h = full.map((r) => r.h);
+  if (!h.length) return "No full row yet.";
+  return plural(h.length, "full row") + ", " + Math.min(...h) + " to " + Math.max(...h) + " px, worst " +
+    Math.max(...h.map((v) => Math.abs(v - demo.o.target))) + " px from the target. Squared error " + num(L.cost) + ".";
+}
+function pick(i) {
+  const p = demo.photos[i], b = demo.L.boxes[i], r = demo.L.rows.find((q) => i < q.to);
+  const exact = (r.full ? r.exact : r.h) * p.w / p.h;
+  el("pick").textContent = "Picture " + (i + 1) + ": natural size " + p.w + " x " + p.h + ", drawn " + b.w + " x " + b.h + " px. Exact width " +
+    exact.toFixed(2) + " px. Its shape is off by " + (100 * Math.abs(b.w / b.h / (p.w / p.h) - 1)).toFixed(2) + "%.";
+}
+
+function say(t) { el("said").textContent = t; }
+const SIDES = ["x", "y", "w", "h"];
+// Anything that is not an append: every row may change, so solve from scratch.
+function change(over, text) {
+  Object.assign(demo.o, over, { kept: [] });
+  demo.moved = new Set(); demo.fresh = new Set();
+  stopLoading();
+  render();
+  say(text || NAMES[demo.o.method] + (demo.o.last === "stretch" ? ", last row full width too." : ", last row may stay short."));
+}
+function append(photos) {
+  stopLoading();
+  const before = demo.L, n = demo.photos.length;
+  demo.photos = demo.photos.concat(photos);
+  demo.o.kept = el("cKeep").checked ? E.finished(before) : [];
+  const after = E.layout(demo.photos, demo.o);
+  const rows = E.movedRows(before, after), done = E.finished(before).length;
+  const hit = rows.filter((k) => before.rows[k].done).length;
+  demo.moved = new Set(before.boxes.map((b, i) => i).filter((i) => SIDES.some((s) => before.boxes[i][s] !== after.boxes[i][s])));
+  demo.fresh = new Set(photos.map((p, i) => n + i));
+  render();
+  say("Added " + photos.length + ". " + hit + " of " + plural(done, "finished row") + " changed" + (rows.length > hit ? ", and the unfinished one." : "."));
+  el("stage").scrollTop = after.boxes[Math.min(n, ...demo.moved)].y;
+}
+const nextPhotos = (k) => E.makeAlbum(demo.mix, demo.album, demo.photos.length + k).slice(demo.photos.length);
+function newAlbum(mix, album) {
+  demo.mix = mix; demo.album = album;
+  demo.photos = E.makeAlbum(mix, album, START);
+  el("gal").innerHTML = "";
+  el("stage").scrollTop = 0;
+  change({}, mixName(mix) + ", " + START + " generated pictures.");
+}
+
+// Give the pictures back one at a time, in a shuffled but repeatable order.
+function stopLoading() {
+  demo.run += 1;
+  if (demo.loaded) for (const li of el("gal").children) li.querySelector("img").style.visibility = "";
+  demo.loaded = null;
+}
+function loadAgain() {
+  stopLoading();
+  const run = demo.run, rnd = E.mulberry32(demo.album), n = demo.photos.length;
+  const order = demo.photos.map((p, i) => [rnd(), i]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+  demo.loaded = new Set(); demo.jumps = 0; demo.moved = new Set(); demo.fresh = new Set(); demo.o.kept = [];
+  for (const li of el("gal").children) li.querySelector("img").style.visibility = "hidden";
+  render();
+  const step = () => {
+    if (run !== demo.run) return;
+    const i = order[demo.loaded.size], before = demo.L, seen = [...demo.loaded];
+    demo.loaded.add(i);
+    el("gal").children[i].querySelector("img").style.visibility = "";
+    render();
+    demo.jumps += seen.filter((k) => SIDES.some((s) => before.boxes[k][s] !== demo.L.boxes[k][s])).length;
+    say(demo.loaded.size + " of " + n + " pictures here. Moves of pictures already on screen: " + demo.jumps + ".");
+    if (demo.loaded.size < n) setTimeout(step, 110); else demo.loaded = null;
+  };
+  say("Waiting for the pictures.");
+  setTimeout(step, 110);
+}
+
+// ------------------------------------------------------- following the width
+let lastWidth = 0;
+function onResize(entries) {
+  const room = Math.floor(entries[0].contentRect.width) - RULER;
+  if (room === lastWidth || room < 100) return;                // only the height changed, or hidden
+  lastWidth = room;
+  el("cW").max = room;
+  const width = demo.auto ? room : Math.min(demo.o.width, room);
+  if (width !== demo.o.width) change({ width: width }, el("said").textContent);
+}
+
+for (const r of document.getElementsByName("met")) r.addEventListener("change", () => change({ method: r.value }));
+for (const r of document.getElementsByName("last")) r.addEventListener("change", () => change({ last: r.value }));
+el("cW").addEventListener("input", () => { demo.auto = el("cW").value === el("cW").max; change({ width: Number(el("cW").value) }); });
+el("cT").addEventListener("input", () => change({ target: Number(el("cT").value) }));
+el("cG").addEventListener("input", () => change({ gap: Number(el("cG").value) }));
+el("bAdd").addEventListener("click", () => append(nextPhotos(1)));
+el("bAdd5").addEventListener("click", () => append(nextPhotos(5)));
+el("bPano").addEventListener("click", () => append([{ w: 1440, h: 240 }]));
+el("bLoad").addEventListener("click", loadAgain);
+el("bNew").addEventListener("click", () => newAlbum(demo.mix, demo.album + 1));
+el("cMix").innerHTML = E.MIXES.map((m) => '<option value="' + m.id + '">' + m.name + "</option>").join("");
+el("cMix").value = demo.mix;
+el("cMix").addEventListener("change", () => newAlbum(el("cMix").value, 1));
+
+// ------------------------------------------------------------ the three maps
+el("sw").innerHTML = TINTS.map((t) => '<span><i style="background:' + t[0] + '"></i>' + t[1] + "</span>").join("");
+el("trio").innerHTML = E.METHODS.map((m) => "<figure><figcaption>" + NAMES[m] + '</figcaption><p class="v"></p><svg role="img"></svg></figure>').join("");
+function drawTrio() {
+  E.METHODS.forEach((m, k) => {
+    const L = E.layout(demo.photos, Object.assign({}, demo.o, { method: m, kept: [] })), f = el("trio").children[k], svg = f.querySelector("svg");
+    f.querySelector(".v").textContent = summary(L);
+    svg.setAttribute("viewBox", "0 0 " + (demo.o.width + 66) + " " + L.height);
+    svg.setAttribute("aria-label", NAMES[m] + ". Row heights: " + L.rows.map((r) => r.h).join(", "));
+    svg.innerHTML = L.rows.map((r) => '<text x="56" y="' + (r.y + r.h / 2 + 10) + '" text-anchor="end" font-size="28" font-weight="700" fill="#0f172a">' + r.h + "</text>" +
+      L.boxes.slice(r.from, r.to).map((b) => '<rect x="' + (b.x + 66) + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" fill="' + tint(r.h, demo.o.target) + '"/>').join("")).join("");
+  });
+}
+if (el("stage").clientWidth < 420) demo.o.target = 80;
+newAlbum(demo.mix, demo.album);
+new ResizeObserver(onResize).observe(el("stage"));
+
+// ---------------------------------------------------------------- the facts
+// Every number in the text, the tables and the self-check is read through
+// these functions, so they cannot disagree. Results are kept, not repeated.
+const PROFILES = { desk: {}, phone: { width: 350, target: 160 }, stretch: { last: "stretch" }, bare: { width: 350, target: 160, floor: 0 } };
+const memo = {};
+function once(key, make) { if (!(key in memo)) memo[key] = make(); return memo[key]; }
+const albums = (mix, n, seed, count) => once(["albums", mix, n, seed, count].join(), () => E.makeAlbums(mix, n, seed, count));
+const S = (mix, method, profile, seed) => once(["s", mix, method, profile || "desk", seed].join(), () =>
+  E.score(albums(mix, 60, seed), Object.assign({ method: method }, PROFILES[profile || "desk"])));
+const VARIANT = { fill: [{ method: "fill" }], nearest: [{ method: "nearest" }], optimal: [{}], kept: [{}, true], full: [{ last: "stretch" }] };
+const APP = (mix, v, add) => once(["a", mix, v, add].join(), () => E.appendScore(albums(mix, 80), VARIANT[v][0], 60, add, VARIANT[v][1]));
+const PAGED = (mix, batch) => once(["p", mix, batch].join(), () => E.pagedScore(albums(mix, 60), {}, batch));
+const RES = (mix, method) => once(["r", mix, method].join(), () => E.resizeScore(albums(mix, 60, undefined, 100), { method: method }, 1100, 1000, 10));
+const LOAD = (mode) => once("l" + mode, () => E.loadScore(albums("mixed", 60, undefined, 20), {}, mode, E.GEN.seed));
+const PIX = (profile) => once("x" + profile, () => E.pixelScore(albums("mixed", 60), PROFILES[profile]));
+const CRUSH = (mix, profile) => once(["c", mix, profile].join(), () => {
+  const low = albums(mix, 60).map((a) => Math.min(...E.layout(a, PROFILES[profile]).rows.map((r) => r.exact)));
+  return { count: low.filter((h) => h < 40).length, min: Math.min(...low) };
+});
+const LOOKED = () => once("looked", () => {
+  const a = albums("mixed", 60);
+  return a.reduce((s, q) => s + E.optimalBreaks(E.ratioSums(q), 0, E.DEFAULTS).looked, 0) / a.length;
+});
+const cut = (mix, seed) => 1 - S(mix, "optimal", "desk", seed).cost / S(mix, "nearest", "desk", seed).cost;
+const OTHER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((k) => k * 1000003);
+const FIELD = { mean: px1, rms: px1, worst: px1, spread: px1, worstMax: px, cost: num, lone: String, lastMedian: px, lastMax: px, lastTall: String };
+function fact(key) {
+  const k = key.split(".");
+  if (k[0] === "s") return FIELD[k[4]](S(k[1], k[2], k[3])[k[4]]);
+  if (k[0] === "cut") return pct(cut(k[1]));
+  if (k[0] === "cuts") { const v = OTHER.map((s) => cut(k[1], s)); return pct(Math.min(...v)) + " to " + pct(Math.max(...v)); }
+  if (k[0] === "duel") {
+    const a = S(k[1], "optimal").worstOf, b = S(k[1], "nearest").worstOf;
+    return String(a.filter((v, i) => (k[2] === "worse" ? v > b[i] + 1e-6 : v < b[i] - 1e-6)).length);
+  }
+  if (k[0] === "a") return String(APP(k[1], k[2], Number(k[3]))[k[4]]);
+  if (k[0] === "gain") {
+    const greedy = S(k[1], "nearest").cost;
+    return (100 * (greedy - PAGED(k[1], Number(k[2])).cost) / (greedy - S(k[1], "optimal").cost)).toFixed(0) + "%";
+  }
+  if (k[0] === "r") { const r = RES(k[1], k[2]); return k[3] === "broke" ? pct(r.broke / r.steps) : r.regrouped.toFixed(1); }
+  if (k[0] === "l") return LOAD(k[1])[k[2]].toFixed(1);
+  if (k[0] === "x") { const r = PIX(k[1]); return k[2] === "off" ? r.off + " px" : k[2] === "bend" ? (100 * r.bend).toFixed(2) + "%" : pct(r[k[2]] / r.rows); }
+  if (k[0] === "crush") return k[2] === "count" ? String(CRUSH(k[1], "bare").count) : px1(CRUSH(k[1], "bare").min);
+  if (k[0] === "looked") return num(LOOKED());
+  if (k[0] === "ways") return (2n ** 59n).toLocaleString("en-US");
+  throw new Error("unknown fact " + key);
+}
+
+// ------------------------------------------------------------------ tables
+const TEN = E.makeAlbum("mixed", 17, 10);
+function smallTables() {
+  const five = TEN.slice(0, 5), sums = E.ratioSums(five);
+  table("tRow", ["photos in the row", "shape added", "its ratio", "sum of ratios", "width without gaps", "row height"], five.map((p, i) => ({
+    cls: i === 3 ? "here" : "", cells: [i + 1, shape(p), (p.w / p.h).toFixed(3), sums[i + 1].toFixed(3), px(1100 - 8 * i), px1(E.rowHeight(sums, 0, i + 1, E.DEFAULTS))] })));
+  table("tMix", ["mix", "shapes and their weights"], E.MIXES.map((m) => ({ cells: [m.name,
+    m.shapes ? m.shapes.map((s) => s[0] + ":" + s[1] + " " + s[2] + "%").join(", ") : "any ratio from 0.60 to 2.00, evenly, in steps of 0.01"] })));
+
+  const o = E.settings({ last: "stretch" }), t = E.ratioSums(TEN), D = E.optimalBreaks(t, 0, o);
+  const G = E.layout(TEN, { last: "stretch", method: "nearest" }), B = E.layout(TEN, o), chosen = new Set(B.breaks);
+  table("tTrace", ["best layout of the first", "its last row", "height of that row", "cost of that row", "plus the best before it", "total"],
+    TEN.map((p, q) => {
+      const j = q + 1, i = D.from[j], h = E.rowHeight(t, i, j, o);
+      return { cls: chosen.has(j) ? "here" : "", cells: [plural(j, "photo"), i + 1 === j ? "photo " + j : "photos " + (i + 1) + " to " + j, px1(h), num(E.rowCost(j, 10, h, o)),
+        i ? num(D.best[i]) + " (first " + i + ")" : "0", num(D.best[j])] };
+    }));
+  const heights = (L) => L.rows.map((r) => r.h.toLocaleString("en-US")).join(", ") + " px";
+  el("traceNote").textContent = "Read it from the bottom up: the last line names the last row, and the shaded lines are the breaks that were used. Shapes in order: " +
+    TEN.map(shape).join(", ") + ". Optimal rows: " + heights(B) + ". The careful greedy: " + heights(G) + ".";
+  const P = (list) => list.map((s) => ({ w: s[0] * 240, h: s[1] * 240 }));
+  const cases = [[[6, 1], [6, 1]], [[3, 2], [6, 1], [3, 2]], [[3, 4], [3, 2], [6, 1], [4, 3], [3, 4]], [[9, 16], [6, 1]]];
+  const rows = (c, floor) => E.layout(P(c), { width: 350, target: 160, last: "stretch", floor: floor }).rows.map((r) => (r.to - r.from) + " at " + r.h + " px").join(", ");
+  table("tCase", ["photos", "rows without the guard", "rows with it"], cases.map((c) => ({ cells: [c.map((s) => s.join(":")).join(", "), rows(c, 0), rows(c, 0.5)] })));
+}
+function bigTables() {
+  const each = (f) => E.MIXES.map(f);
+  table("tScore", ["album and method", "average height", "typical error", "worst row", "height spread", "squared error"], E.MIXES.flatMap((m) => E.METHODS.map((q) => {
+    const s = S(m.id, q);
+    return { cls: q === "optimal" ? "here" : "", cells: [m.name + ": " + NAMES[q].toLowerCase(), px1(s.mean), px1(s.rms), px1(s.worst), px1(s.spread), num(s.cost)] };
+  })));
+  table("tAppend", ["method", "albums affected, 1 photo", "most rows moved", "albums affected, 20 photos", "most rows moved"], [["fill", "Greedy"], ["nearest", "Greedy, closer of two"],
+    ["optimal", "Optimal"], ["kept", "Optimal, finished rows stay"], ["full", "Optimal, last row full width too"]].map((a) => ({ cls: a[0] === "optimal" ? "here" : "",
+    cells: [a[1]].concat([1, 20].flatMap((k) => [APP("mixed", a[0], k).albums + " of 200", APP("mixed", a[0], k).max])) })));
+  table("tGreedy", ["mix", "average, greedy", "average, closer of two", "typical error, greedy", "typical error, closer of two"], each((m) => ({ cells: [m.name].concat(
+    ["mean", "rms"].flatMap((f) => ["fill", "nearest"].map((q) => px1(S(m.id, q)[f])))) })));
+  table("tLast", ["last row pulled to full width", "careful greedy: middle", "tallest", "over 330 px", "optimal: middle", "tallest", "over 330 px"],
+    each((m) => ({ cells: [m.name].concat(["nearest", "optimal"].flatMap((q) => ["lastMedian", "lastMax", "lastTall"].map((f) => fact("s." + m.id + "." + q + ".stretch." + f)))) })));
+  table("tPix", ["each width rounded on its own", "adds up", "too narrow", "too wide", "worst miss", "rounding the ends"], ["desk", "phone"].map((p) => {
+    const r = PIX(p);
+    return { cells: [p === "desk" ? "1,100 px wide, target 220" : "350 px wide, target 160", pct((r.rows - r.wrong) / r.rows), pct((r.wrong - r.over) / r.rows), pct(r.over / r.rows), r.off + " px", "always adds up"] };
+  }));
+  table("tCrush", ["350 px wide, target 160 px", "albums with a row under 40 px", "shortest row", "with the guard", "shortest row"], each((m) => ({ cells: [m.name].concat(
+    ["bare", "phone"].flatMap((p) => [CRUSH(m.id, p).count + " of 200", px1(CRUSH(m.id, p).min)])) })));
+  table("tPaged", ["squared error per album", "careful greedy", "optimal", "optimal, pages of 20", "optimal, pages of 10"], each((m) => ({ cells: [m.name,
+    num(S(m.id, "nearest").cost), num(S(m.id, "optimal").cost), num(PAGED(m.id, 20).cost), num(PAGED(m.id, 10).cost)] })));
+  table("tResize", ["per step of 10 px", "greedy: a break moved", "closer of two", "optimal", "greedy: photos regrouped", "closer of two", "optimal"], ["mixed", "pano"].map((m) => ({ cells: [mixName(m)].concat(
+    ["broke", "regrouped"].flatMap((f) => E.METHODS.map((q) => fact("r." + m + "." + q + "." + f)))) })));
+  table("tLoad", ["what the page knows", "arrivals that moved something, of 60", "moves per picture"], [["known", "every size in advance"], ["guess", "unknown photos count as 3:2"],
+    ["skip", "unknown photos are left out"]].map((r) => ({ cls: r[0] === "known" ? "here" : "", cells: [r[1], fact("l." + r[0] + ".arrivals"), fact("l." + r[0] + ".moves")] })));
+}
+
+// ---------------------------------------------------------------- the chart
+const BIN = 10, LOW = 100, HIGH = 330;
+el("cHist").innerHTML = E.MIXES.map((m) => '<option value="' + m.id + '">' + m.name + "</option>").join("");
+function bins(mix, method) {
+  const h = S(mix, method).heights, out = new Array((HIGH - LOW) / BIN).fill(0);
+  for (const v of h) out[Math.floor((v + 1e-9 - LOW) / BIN)] += 1;
+  return out.map((c) => 100 * c / h.length);
+}
+let ready = false;
+function drawHist() {
+  const box = el("plot"), W = box.clientWidth;
+  if (!W || !ready) return;
+  const mix = el("cHist").value, B = E.METHODS.map((m) => bins(mix, m)), top = Math.max(20, Math.ceil(Math.max(...B.flat()) / 10) * 10);
+  el("histTitle").textContent = "HEIGHTS OF ALL FULL ROWS, SHARE OF ROWS PER 10 PX, 200 SYNTHETIC ALBUMS: " + mixName(mix).toUpperCase();
+  const l = 40, r = 8, ph = 92, head = 24, foot = 36, H = 3 * (ph + head) + foot, X = (v) => l + (W - l - r) * (v - LOW) / (HIGH - LOW);
+  let g = "";
+  E.METHODS.forEach((m, k) => {
+    const y0 = k * (ph + head) + head, Y = (v) => y0 + ph * (1 - v / top);
+    for (const v of [0, top / 2, top]) {
+      g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e2e8f0"/><text x="' + (l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "%</text>";
+    }
+    B[k].forEach((v, i) => {
+      if (!v) return;
+      const x = X(LOW + i * BIN) + 1, w = Math.max(1, X(LOW + (i + 1) * BIN) - x - 1), h = Y(0) - Y(v), q = Math.min(3, w / 2, h);
+      g += '<path fill="' + COLORS[m] + '" d="M' + x + " " + Y(0) + "v" + -(h - q) + "q0 " + -q + " " + q + " " + -q + "h" + (w - 2 * q) + "q" + q + " 0 " + q + " " + q + "v" + (h - q) + 'z"/>';
+    });
+    g += '<text x="' + l + '" y="' + (y0 - 8) + '" font-weight="700" font-size="12.5" fill="#0f172a">' + NAMES[m] + "</text>";
+  });
+  g += '<line x1="' + X(220) + '" x2="' + X(220) + '" y1="' + (head - 6) + '" y2="' + (H - foot) + '" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+    '<text x="' + (X(220) + 6) + '" y="' + (head + 4) + '" fill="#0f172a" font-weight="700">target</text>';
+  for (const v of W < 480 ? [100, 150, 220, 300] : [100, 140, 180, 220, 260, 300]) g += '<text x="' + X(v) + '" y="' + (H - foot + 16) + '" text-anchor="middle">' + v + "</text>";
+  g += '<text x="' + (l + W - r) / 2 + '" y="' + (H - 3) + '" text-anchor="middle">row height (px)</text>';
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Three histograms of row heights. The table below summarises them." font-size="11.5" fill="#64748b">' + g + "</svg>";
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.hidden = true; box.appendChild(tip);
+  box.onpointermove = (e) => {
+    const rc = box.getBoundingClientRect(), i = Math.floor((e.clientX - rc.left - l) / ((W - l - r) / B[0].length)), k = Math.floor((e.clientY - rc.top) / (ph + head));
+    tip.hidden = !(i >= 0 && i < B[0].length && k >= 0 && k < 3);
+    if (tip.hidden) return;
+    tip.textContent = NAMES[E.METHODS[k]] + ", " + (LOW + i * BIN) + " to " + (LOW + (i + 1) * BIN) + " px: " + B[k][i].toFixed(1) + "% of rows";
+    tip.style.top = k * (ph + head) + 26 + "px";
+    tip.style.left = Math.max(0, Math.min(X(LOW + i * BIN) + 12, W - tip.offsetWidth)) + "px";
+  };
+  box.onpointerleave = () => { tip.hidden = true; };
+  table("tHist", ["full rows of " + mixName(mix).toLowerCase(), "under 200 px", "200 to 240 px", "over 240 px", "worst row, average", "worst row of all"], E.METHODS.map((m) => {
+    const s = S(mix, m), share = (f) => pct(s.heights.filter(f).length / s.heights.length);
+    return { cls: m === "optimal" ? "here" : "", cells: [NAMES[m], share((h) => h < 200 - 1e-9), share((h) => h >= 200 - 1e-9 && h <= 240 + 1e-9), share((h) => h > 240 + 1e-9), px1(s.worst), px(s.worstMax)] };
+  }));
+}
+el("cHist").addEventListener("change", drawHist);
+window.addEventListener("resize", drawHist);
+
+// -------------------------------------------------------------- Build tab
+const src = (...fns) => fns.map((f) => String(f).replace(/\n {2}/g, "\n")).join("\n\n");
+el("code1").textContent = src(E.ratioSums, E.rowHeight, E.allowed);
+el("code2").textContent = "const TINY = 1e-9;\n\n" + src(E.greedyBreaks);
+el("code3").textContent = src(E.rowCost, E.optimalBreaks);
+el("code4").textContent = src(E.round, E.shareOut);
+el("code5").textContent = src(E.layout);
+el("code6").textContent = src(E.finished) + "\n\n" + String(append);
+el("code7").textContent = [showBoxes, addItems].map(String).join("\n\n");
+el("code7b").textContent = (() => {
+  const li = el("gal").children[0].cloneNode(true);
+  li.querySelector("img").src = "data:image/svg+xml,...";
+  return '<ul class="gal" aria-label="Generated pictures">\n  ' + li.outerHTML.replace(/ class=""/g, "").replace("<button", "\n    <button").replace("<img", "\n      <img").replace("<span", "\n      <span")
+    .replace("</button>", "\n    </button>").replace("</li>", "\n  </li>") + "\n  ...\n</ul>";
+})();
+el("code8").textContent = String(onResize) + '\n\nnew ResizeObserver(onResize).observe(document.getElementById("stage"));';
+el("code9").textContent = src(E.movedRows, E.appendScore);
+smallTables();
+
+// ------------------------------------------------------------- self-check
+async function selfCheckPanel(fn) {
+  const checks = [], out = [];
+  let bad = 0;
+  fn((label, test, detail = "") => checks.push([label, test, detail]));
+  for (const [label, test, detail] of checks) {
+    const good = test();
+    if (!good) { bad += 1; console.error("SELF-CHECK FAIL: " + label); }
+    out.push('<div><span class="' + (good ? "ok" : "warn") + '">' + (good ? "PASS" : "FAIL") +
+      "</span><span>" + label + '</span><span class="m">' + detail + "</span></div>");
+    await new Promise((r) => setTimeout(r));
+  }
+  const n = checks.length;
+  el("selftest").innerHTML =
+    '<p class="note" style="margin:0 0 8px"><b class="' + (bad ? "warn" : "ok") + '">' +
+    (n - bad) + " of " + n + " checks pass</b>" + (bad ? " &mdash; " + bad + " FAILED" : "") + ".</p>" + out.join("");
+}
+
+const PROSE = [...document.querySelectorAll("[data-v]")].map((n) => ({ key: n.dataset.v, written: n.textContent.trim(), live: "", node: n }));
+
+function selfChecks(t) {
+  const A = E.MIXES.flatMap((m) => albums(m.id, 60).slice(0, 20)), near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+  const all = (opts, f) => A.every((a) => opts.every((o) => f(E.layout(a, o), a, E.settings(o))));
+  const plain = E.METHODS.map((m) => ({ method: m })), both = plain.concat(plain.map((o) => Object.assign({ last: "stretch" }, o)));
+  const narrow = plain.map((o) => Object.assign({ width: 350, target: 160 }, o));
+
+  // ---- one row
+  t("at the computed height, photos and gaps fill the width", () => all(both, (L, a, o) => L.rows.every((r) =>
+    near(a.slice(r.from, r.to).reduce((s, p) => s + r.exact * p.w / p.h, 0) + (r.to - r.from - 1) * o.gap, o.width))), "100 albums, 3 methods, both last-row rules");
+  t("one more photo always makes a row shorter", () => {
+    const s = E.ratioSums(A[0]);
+    for (let j = 2; j <= 60; j++) if (E.rowHeight(s, 0, j, E.DEFAULTS) >= E.rowHeight(s, 0, j - 1, E.DEFAULTS)) return false;
+    return true;
+  });
+  t("double the page, the gap and the target and every height doubles", () => A.slice(0, 60).every((a) => {
+    const p = E.layout(a, {}), q = E.layout(a, { width: 2200, gap: 16, target: 440 });
+    return p.breaks.join() === q.breaks.join() && p.rows.every((r, i) => near(2 * r.exact, q.rows[i].exact));
+  }), "60 albums");
+
+  // ---- whole pixels
+  t("every full row adds up to the width, to the pixel", () => all(both.concat(narrow), (L, a, o) => L.rows.filter((r) => r.full).every((r) =>
+    L.boxes.slice(r.from, r.to).reduce((s, b) => s + b.w, 0) + (r.to - r.from - 1) * o.gap === o.width)), "at 1,100 and at 350 px");
+  t("boxes are whole pixels, in reading order, one gap apart", () => all(both, (L, a, o) => L.boxes.every((b, i) => {
+    const p = L.boxes[i - 1];
+    return Number.isInteger(b.w) && Number.isInteger(b.h) && b.w > 0 && (p && b.y === p.y ? b.x === p.x + p.w + o.gap : b.x === 0 && b.y === (p ? p.y + p.h + o.gap : 0));
+  })));
+  t("no width is a full pixel away from its exact value", () => all(both, (L, a, o) => L.rows.every((r) => {
+    for (let i = r.from; i < r.to; i++) if (Math.abs(L.boxes[i].w - (r.full ? r.exact : o.target) * a[i].w / a[i].h) >= 1) return false;
+    return true;
+  })));
+  t("a half rounds up, also when the float is a hair below it", () => E.round(2.4999999999999996) === 3 && E.round(2.5) === 3 && E.round(2.49) === 2);
+  t("a square and three 4:3 photos, no gap: exactly the target, so the row is finished", () => {
+    const L = E.layout([[1, 1], [4, 3], [4, 3], [4, 3], [1, 1]].map((s) => ({ w: s[0], h: s[1] })), { gap: 0, method: "fill" });
+    return L.breaks.join() === "4,5" && L.rows[0].h === 220 && L.rows[0].full;
+  }, "1 + 4/3 + 4/3 + 4/3 is " + (1 + 4 / 3 + 4 / 3 + 4 / 3) + " in floating point");
+
+  // ---- the methods
+  const brute = (a, o) => {
+    const s = E.ratioSums(a), n = a.length;
+    let best = Infinity;
+    for (let bits = 0; bits < 1 << (n - 1); bits++) {
+      let i = 0, c = 0;
+      for (let j = 1; j <= n && c < best; j++) {
+        if (j < n && !(bits >> (j - 1) & 1)) continue;
+        const h = E.rowHeight(s, i, j, o);
+        c += E.allowed(i, j, h, o) ? E.rowCost(j, n, h, o) : Infinity;
+        i = j;
+      }
+      if (c < best) best = c;
+    }
+    return best;
+  };
+  const three = [{}, { last: "stretch" }, { width: 350, target: 160 }];
+  t("all 1,024 ways to break 11 photos: nothing is cheaper than the optimal method", () => E.MIXES.every((m) => [0, 1, 2, 3].every((k) => three.every((o) => {
+    const a = E.makeAlbum(m.id, 500 + k, 11);
+    return near(E.layout(a, o).cost, brute(a, E.settings(o)));
+  }))), "20 albums, 3 settings each");
+  t("neither greedy ever has a smaller squared error than the optimal method", () => A.every((a) => three.every((o) =>
+    ["fill", "nearest"].every((m) => E.layout(a, Object.assign({ method: m }, o)).cost >= E.layout(a, o).cost - 1e-6))), "100 albums, 3 settings each");
+  t("a finished row of the plain greedy is never above the target, unless the next photo would break the half-height rule", () => all([{ method: "fill" }], (L, a, o) => L.rows.every((r) =>
+    !r.full || r.exact <= o.target + 1e-9 || E.rowHeight(E.ratioSums(a), r.from, r.to + 1, o) < o.floor * o.target)));
+  t("every photo is in exactly one row", () => all(both, (L) => L.rows[0].from === 0 && L.rows[L.rows.length - 1].to === 60 &&
+    L.rows.every((r, i) => r.to > r.from && (!i || r.from === L.rows[i - 1].to))));
+  t("no row of two or more photos is shorter than half the target", () => all(both.concat(narrow), (L, a, o) => L.rows.every((r) => r.to - r.from === 1 || r.exact >= 0.5 * o.target - 1e-9)));
+  t("an unfinished last row sits at the target height and leaves space on its right", () => all(plain, (L, a, o) => L.rows.every((r, i) =>
+    r.full || (i === L.rows.length - 1 && r.h === o.target && L.boxes[59].x + L.boxes[59].w < o.width))));
+  t("an empty album, one photo and one panorama are all handled", () => E.METHODS.every((m) => E.layout([], { method: m }).boxes.length === 0 &&
+    E.layout([{ w: 3, h: 2 }], { method: m }).boxes[0].h === 220 && E.layout([{ w: 6, h: 1 }], { method: m }).boxes[0].w === 1100));
+
+  // ---- albums
+  t("the same seed gives the same album, and a longer one starts with the shorter one", () => E.MIXES.every((m) => {
+    const a = JSON.stringify(E.makeAlbum(m.id, 3, 60));
+    return a === JSON.stringify(E.makeAlbum(m.id, 3, 80).slice(0, 60)) && a !== JSON.stringify(E.makeAlbum(m.id, 4, 60));
+  }), "so adding a photo in the demo never changes the earlier ones");
+
+  // ---- the findings
+  t("adding photos never moves a finished greedy row", () => ["fill", "nearest"].every((v) => [1, 20].every((k) => APP("mixed", v, k).albums === 0)));
+  t("AGAINST THE OPTIMAL METHOD: one new photo moves finished rows in some albums", () => APP("mixed", "optimal", 1).albums > 0,
+    APP("mixed", "optimal", 1).albums + " of 200, up to " + APP("mixed", "optimal", 1).max + " rows");
+  t("handing the finished rows back stops that completely", () => [1, 20].every((k) => APP("mixed", "kept", k).albums === 0));
+  t("optimising page by page lands between the careful greedy and all at once", () => E.MIXES.every((m) =>
+    PAGED(m.id, 20).cost > S(m.id, "optimal").cost && PAGED(m.id, 20).cost < S(m.id, "nearest").cost));
+  t("on mixed albums the optimal method does not improve the worst row", () => S("mixed", "optimal").worst > S("mixed", "nearest").worst - 1,
+    fact("s.mixed.optimal.desk.worst") + " against " + fact("s.mixed.nearest.desk.worst"));
+  t("with panoramas it does, by more than 20 px", () => S("pano", "nearest").worst - S("pano", "optimal").worst > 20,
+    fact("s.pano.nearest.desk.worst") + " to " + fact("s.pano.optimal.desk.worst"));
+  t("without the half-height rule the squared cost crushes rows in a narrow gallery", () => CRUSH("camera", "bare").count > 100 && CRUSH("camera", "phone").count === 0,
+    CRUSH("camera", "bare").count + " of 200 albums");
+  t("with known sizes no picture ever moves while loading", () => LOAD("known").moves === 0 && LOAD("guess").moves > 0);
+  t("every number written in the text matches the one measured just now", () => PROSE.every((p) => p.written === p.live),
+    PROSE.filter((p) => p.written !== p.live).map((p) => p.key + ": " + p.written + " / " + p.live).join("; ") || PROSE.length + " numbers");
+
+  // ---- the page
+  t("the browser drew every picture where the engine says it is", () => {
+    const o = el("gal").getBoundingClientRect(), hidden = !o.width;          // another tab may be open
+    return demo.L.boxes.length === el("gal").children.length && (hidden || [...el("gal").children].every((li, i) => {
+      const r = li.getBoundingClientRect(), b = demo.L.boxes[i];
+      return Math.abs(r.left - o.left - b.x) < 0.02 && Math.abs(r.top - o.top - b.y) < 0.02 && Math.abs(r.width - b.w) < 0.02 && Math.abs(r.height - b.h) < 0.02;
+    }));
+  }, el("gal").children.length + " pictures");
+  t("every picture is a named button in document order, with no tabindex", () => [...el("gal").querySelectorAll("button")].every((b, i) =>
+    b.getAttribute("aria-label").startsWith("Picture " + (i + 1) + ",") && !b.hasAttribute("tabindex")));
+}
+
+// The measuring takes a second or two, so it runs in slices and lets the
+// browser breathe in between.
+async function measureEverything() {
+  const jobs = [];
+  for (const m of E.MIXES) {
+    for (const q of E.METHODS) jobs.push(() => S(m.id, q));
+    for (const q of ["nearest", "optimal"]) jobs.push(() => S(m.id, q, "stretch"));
+    jobs.push(() => PAGED(m.id, 20), () => PAGED(m.id, 10), () => CRUSH(m.id, "bare"), () => CRUSH(m.id, "phone"));
+  }
+  for (const v in VARIANT) for (const k of [1, 20]) jobs.push(() => APP("mixed", v, k));
+  for (const m of ["mixed", "pano"]) for (const q of E.METHODS) jobs.push(() => RES(m, q));
+  for (const s of OTHER) for (const m of ["mixed", "pano"]) for (const q of ["nearest", "optimal"]) jobs.push(() => S(m, q, "desk", s));
+  for (const v of ["known", "guess", "skip"]) jobs.push(() => LOAD(v));
+  jobs.push(() => PIX("desk"), () => PIX("phone"), LOOKED);
+  let t0 = performance.now();
+  for (const job of jobs) {
+    job();
+    if (performance.now() - t0 > 25) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); }
+  }
+  for (const p of PROSE) { p.live = fact(p.key); p.node.textContent = p.live; }
+  bigTables();
+  ready = true;
+  drawHist();
+  await selfCheckPanel(selfChecks);
+}
+measureEverything();
+</script>
+</body>
+</html>
