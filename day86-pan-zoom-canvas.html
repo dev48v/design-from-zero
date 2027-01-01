@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DesignFromZero &middot; Day 86 &mdash; Pan and Zoom Canvas</title>
+<style>
+  :root { --ink:#0f172a; --sub:#475569; --line:#e2e8f0; --bg:#f8fafc; --accent:#0f766e; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"Inter",system-ui,sans-serif; margin:0; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1152px; margin:0 auto; padding:16px; }
+  @media (min-width:768px){ .wrap { padding:20px 24px; } }
+  header { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+  @media (max-height:640px), (max-width:600px){ header { position:static; } }
+  .kicker { font-size:12px; font-weight:800; letter-spacing:.16em; color:var(--accent); margin:0 0 6px; }
+  h1 { font-size:18px; line-height:1.45; font-weight:900; margin:0 0 12px; }
+  @media (min-width:768px){ h1 { font-size:22px; } }
+  h2 { font-size:22px; line-height:1.3; font-weight:900; margin:0 0 8px; }
+  @media (min-width:768px){ h2 { font-size:24px; } }
+  p { line-height:1.6; margin:0 0 12px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tabs button { font:inherit; font-size:14px; font-weight:600; padding:8px 20px; border:0; border-radius:8px; background:#f1f5f9; cursor:pointer; }
+  .tabs button.tab-active { background:#0f172a; color:#fff; }
+  .hidden { display:none; }
+  .card { background:#fff; border-radius:16px; box-shadow:0 1px 3px rgba(15,23,42,.12); padding:20px; min-width:0; }
+  @media (max-width:480px){ .card { padding:16px 14px; } }
+  .stack > * + * { margin-top:20px; }
+  .lbl { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; margin:0 0 8px; }
+  .note { font-size:12.5px; color:#475569; margin:8px 0 0; line-height:1.55; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:11.5px; overflow-x:auto; line-height:1.4; margin:0; white-space:pre; }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:4px; font-size:.92em; overflow-wrap:anywhere; }
+  kbd { font:inherit; font-size:.92em; font-weight:700; border:1px solid #cbd5e1; border-bottom-width:2px; border-radius:5px; padding:0 5px; background:#fff; white-space:nowrap; }
+  .tblwrap { overflow-x:auto; }
+  table.num { border-collapse:collapse; width:100%; min-width:540px; }
+  table.num td, table.num th { padding:4px 9px; font-variant-numeric:tabular-nums; }
+  table.num th { font-size:11px; letter-spacing:.05em; color:#64748b; text-align:right; font-weight:700; }
+  table.num th:first-child, table.num td:first-child { text-align:left; }
+  table.num td { text-align:right; font-size:12.5px; border-top:1px solid var(--line); white-space:nowrap; }
+  table.num tr.here td { background:#f0fdfa; font-weight:700; }
+  table.keys td:last-child, table.keys th:last-child { text-align:left; white-space:normal; }
+  .ok { color:#166534; font-weight:800; }
+  .warn { color:#991b1b; font-weight:800; }
+  #selftest div { display:grid; grid-template-columns:52px 1fr; gap:8px; font-size:12.5px; padding:3px 0; border-top:1px solid var(--line); align-items:start; }
+  #selftest div span.m { grid-column:2; font-size:11.5px; color:#64748b; }
+  .synth { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:10px 14px; font-size:13px; line-height:1.55; margin:0 0 16px; }
+  .card a, .synth a { color:var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid #0f766e; outline-offset:2px; }
+  h2 + .lbl { margin-top:14px; }
+  .tblwrap + .lbl { margin-top:16px; }
+  ul.plain { margin:0 0 4px; padding-left:20px; line-height:1.6; }
+  footer { border-top:1px solid var(--line); margin-top:28px; padding:18px 0 40px; font-size:13px; color:#475569; }
+  footer a { color:var(--accent); }
+
+  /* ---- the two maps */
+  .pair { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:760px){ .pair { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; } }
+  .pair figure { margin:0; min-width:0; }
+  .pair figcaption { display:flex; flex-wrap:wrap; gap:2px 12px; justify-content:space-between; align-items:baseline; font-size:13.5px; font-weight:800; margin:0 0 6px; }
+  .pair figcaption b { font-size:15px; font-variant-numeric:tabular-nums; }
+  .stage { position:relative; height:clamp(230px, 42vw, 356px); border-radius:12px; background:#b9ddec; cursor:grab; user-select:none; -webkit-user-select:none;
+           overflow:hidden; overflow:clip; }
+  #stageA { touch-action:none; }
+  .stage.dragging, .stage.dragging * { cursor:grabbing !important; }
+  .stage:focus-visible { outline:3px solid #0f172a; outline-offset:2px; }
+  .stage.awake { box-shadow:0 0 0 2px #0f766e; }
+  .stage > svg { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+  .lines .weak { stroke:#0f172a; stroke-opacity:.07; fill:none; }
+  .lines .strong { stroke:#0f172a; stroke-opacity:.17; fill:none; }
+  .lines text { font-size:10.5px; font-weight:700; fill:#334155; paint-order:stroke; stroke:rgba(255,255,255,.85); stroke-width:3px; font-variant-numeric:tabular-nums; }
+  .place { position:absolute; left:0; top:0; margin:0; padding:0; border:1.5px solid transparent; border-radius:8px; background:none; font:inherit; color:inherit; cursor:inherit; }
+  .place:hover { border-color:rgba(15,23,42,.45); }
+  .place[aria-pressed=true], .place.on { border-color:#0f172a; }
+  .place.small::before { content:""; position:absolute; left:50%; top:50%; width:8px; height:8px; margin:-4px; border-radius:50%; background:#0f172a; box-shadow:0 0 0 2px #fff; }
+  .place span { position:absolute; left:50%; top:100%; transform:translate(-50%,3px); padding:1px 7px; border-radius:999px; background:rgba(255,255,255,.93); font-size:11.5px; font-weight:700; line-height:1.5; white-space:nowrap; }
+  .place[data-id=lighthouse] span { top:auto; bottom:100%; transform:translate(-50%,-3px); }
+  .place[aria-pressed=true] span, .place.on span { background:#0f172a; color:#fff; }
+  .place:focus-visible { outline:3px solid #0f172a; outline-offset:2px; box-shadow:0 0 0 2px #fff; }
+  .hint { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; max-width:86%; padding:9px 14px; border-radius:10px; background:rgba(15,23,42,.88); color:#fff; font-size:13px; font-weight:700; line-height:1.45; text-align:center; pointer-events:none; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:14px 0 0; }
+  .bar button { font:inherit; font-size:13px; font-weight:700; min-height:34px; min-width:34px; padding:6px 13px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; }
+  .bar button.main { background:#0f766e; border-color:#0f766e; color:#fff; }
+  .bar output { font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; min-width:66px; text-align:center; }
+  .bar i { width:1px; height:24px; background:var(--line); }
+  .said { font-size:13.5px; font-weight:600; line-height:1.5; margin:12px 0 0; min-height:3em; }
+  .opts { display:grid; gap:10px 24px; grid-template-columns:minmax(0,1fr); margin:14px 0 0; }
+  @media (min-width:900px){ .opts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  fieldset { border:0; margin:0; padding:0; display:flex; gap:6px 8px; flex-wrap:wrap; align-items:center; min-width:0; }
+  fieldset legend { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; padding:0; margin:0 0 6px; }
+  fieldset label { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:6px 11px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  fieldset label:has(input:checked) { background:#f0fdfa; border-color:#0f766e; }
+  fieldset input { accent-color:#0f766e; margin:0; }
+
+  /* ---- the chart */
+  .ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; font-size:13px; font-weight:600; }
+  .ctl select { font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:100%; }
+  .plot { position:relative; }
+  .plot svg { display:block; width:100%; }
+  .tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 12px rgba(15,23,42,.14); padding:6px 10px; font-size:12px; line-height:1.45; white-space:nowrap; }
+  .key { display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; margin:0 0 6px; }
+  .key span::before { content:""; display:inline-block; width:18px; height:0; border-top:3px solid var(--c); vertical-align:middle; margin-right:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">DESIGNFROMZERO &middot; DAY 86</p>
+    <h1>
+      Pan and zoom canvas &mdash; keep the spot under the pointer still, and nobody
+      loses their place.
+    </h1>
+    <div class="tabs">
+      <button id="tabDemo" class="tab-active" onclick="showTab('demo')">Look</button>
+      <button id="tabUnd" onclick="showTab('und')">Understand</button>
+      <button id="tabBuild" onclick="showTab('build')">Build</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<p class="synth">
+  <b>The island is invented, and so are the gestures.</b> I recorded nobody's hand.
+  The distances come from this page's own camera code, run on a 1,000 by 600 px canvas
+  with the pointer on each of its <span data-v="n.all">600,000</span> pixels; the random
+  walks in step 7 are generated (seed 20260086). One wheel notch is 10% here, which is
+  my choice.
+</p>
+
+<section id="demo" class="stack">
+  <div class="card">
+    <h2>Two maps, one hand</h2>
+    <p>
+      Both maps get every move you make. The ring is where you point, the dot is the spot
+      you were pointing at when the zoom began. Click a map, then turn the wheel, or press
+      the green button.
+    </p>
+    <div class="pair">
+      <figure>
+        <figcaption><span>Zooms about the pointer</span><b id="offA"></b></figcaption>
+        <div class="stage" id="stageA" role="group" tabindex="0" aria-label="Map of an invented island" aria-describedby="keys"></div>
+      </figure>
+      <figure aria-hidden="true">
+        <figcaption><span id="badName"></span><b id="offB"></b></figcaption>
+        <div class="stage" id="stageB"></div>
+      </figure>
+    </div>
+    <div class="bar" role="group" aria-label="Show the difference">
+      <button type="button" class="main" id="bShow">Zoom in 5 notches on the castle</button>
+      <button type="button" id="bBack">Back out 5 notches</button>
+      <button type="button" id="bReset">Start again</button>
+    </div>
+    <div class="bar" role="group" aria-label="Move the map">
+      <button type="button" id="bOut" aria-label="Zoom out">&minus;</button>
+      <output id="zoomNow" aria-label="Zoom"></output>
+      <button type="button" id="bIn" aria-label="Zoom in">+</button>
+      <button type="button" id="bFit">Whole island</button>
+      <button type="button" id="bSel">Zoom to selection</button>
+      <i></i>
+      <button type="button" data-go="1 0" aria-label="Look left">&larr;</button>
+      <button type="button" data-go="0 1" aria-label="Look up">&uarr;</button>
+      <button type="button" data-go="0 -1" aria-label="Look down">&darr;</button>
+      <button type="button" data-go="-1 0" aria-label="Look right">&rarr;</button>
+    </div>
+    <p class="said" id="said" role="status"></p>
+    <div class="opts">
+      <fieldset>
+        <legend>THE MISTAKE ON THE RIGHT</legend>
+        <label><input type="radio" name="bad" value="centre" checked /> About the centre</label>
+        <label><input type="radio" name="bad" value="corner" /> About the top left corner</label>
+        <label><input type="radio" name="bad" value="late" /> Limit applied too late</label>
+      </fieldset>
+      <fieldset>
+        <legend>THE PLAIN WHEEL</legend>
+        <label><input type="radio" name="wheel" id="wZoom" checked /> Zooms</label>
+        <label><input type="radio" name="wheel" id="wPan" /> Moves the map, Ctrl + wheel zooms</label>
+        <label><input type="checkbox" id="cGlide" /> Glide on after a drag</label>
+      </fieldset>
+    </div>
+    <p class="note" id="keys">
+      Click places to select them, one or several. Keys, once the map has the focus:
+      <kbd>arrows</kbd> move it, <kbd>+</kbd> and <kbd>&minus;</kbd> zoom, <kbd>0</kbd> is 100%,
+      <kbd>1</kbd> shows the whole island, <kbd>2</kbd> zooms to the selection,
+      <kbd>Tab</kbd> goes from place to place, <kbd>Esc</kbd> gives the wheel back to the page.
+      On a phone, one finger moves the left map and two fingers zoom it; swipe on the right map to scroll the page.
+      There is an ant on the picnic blanket.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>How far the spot slides</h2>
+    <p>
+      The pointer stays where it is and the wheel turns. The table says how far away the spot
+      you were pointing at ends up, averaged over the whole canvas, and for the worst position.
+    </p>
+    <div class="tblwrap"><table class="num" id="tDrift"></table></div>
+    <p class="note">
+      A 1,000 by 600 px canvas, with the pointer on each of its <span data-v="n.all">600,000</span> pixels in turn.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Self-check</h2>
+    <p class="note" style="margin:0 0 10px">
+      Running in your browser now, against the same engine that moves the maps
+      above and fills every table on this page.
+    </p>
+    <div id="selftest"><p class="note">Measuring.</p></div>
+  </div>
+</section>
+
+<section id="und" class="stack hidden">
+
+  <div class="card">
+    <h2>Step 1 &mdash; the view is three numbers</h2>
+    <p>
+      The map has its own coordinates, measured in world units, and they never change. The canvas
+      shows a piece of it, and three numbers say which piece: the world point in its top left corner
+      (<code>x</code> and <code>y</code>) and the zoom <code>k</code>, which is how many pixels one unit takes up.
+      To get from the world to the canvas, subtract the corner and multiply by the zoom. To get back, divide
+      by the zoom and add the corner. A drag changes only the corner, by the pixels you moved divided by the
+      zoom, so the picture goes exactly as far as your hand. Nothing in those three numbers has an edge, and that is
+      all an infinite canvas is.
+    </p>
+    <div class="tblwrap"><table class="num" id="tCam"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 &mdash; keeping one spot still is one equation</h2>
+    <p>
+      Change the zoom alone and only the top left corner stays where it was. You want the spot under the
+      pointer to stay instead. Before the change that spot is <code>corner + pointer / old zoom</code>, and after it
+      the same spot must be <code>corner + pointer / new zoom</code>. So the corner has to move by
+      <code>pointer / old zoom &minus; pointer / new zoom</code>, once for x and once for y. That is the whole trick.
+      The size of the canvas is not in it, and neither is its centre.
+    </p>
+    <p class="lbl">THE POINTER RESTS AT (700, 350)</p>
+    <div class="tblwrap"><table class="num" id="tPin"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Step 3 &mdash; what zooming about the centre costs</h2>
+    <p>
+      A CSS <code>scale()</code> grows from the centre of the box unless you say otherwise, so this is the
+      version you get for free. Every spot then moves away from the centre by the same factor as the zoom. Five notches
+      are <b data-v="f.5">1.61</b> times, and the spot you were pointing at is now <b data-v="d.centre.5.avg">190.4 px</b> away on
+      average. For <b data-v="d.centre.5.gone">61.4%</b> of all pointer positions it is not on the canvas any more. There is a formula for that:
+      zoom by F and only 1 / F&sup2; of the positions keep their spot in view, because that is the share
+      of the old picture that still fits. Double the zoom and three quarters are gone.
+    </p>
+    <div class="tblwrap"><table class="num" id="tGone"></table></div>
+    <p class="note">
+      Zooming about the top left corner moves the spot twice as far (<span data-v="d.corner.5.avg">380.4 px</span> after five notches)
+      but loses the same share of them. To get back you have to drag, and then the next notch takes it away again.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 4 &mdash; apply the limit before you move</h2>
+    <p>
+      Every canvas stops somewhere; this one stops at 25,600%. A wheel does not know that and keeps
+      sending events. If the code first works out the new corner and only then cuts the zoom down to the limit, the picture
+      stops growing but it still moves. Each notch takes the spot one eleventh of the way to the
+      top left corner, <b data-v="d.late.1.avg">56.6 px</b> on average. After eleven notches it is in the corner, wherever you were pointing.
+      Cut the zoom first and the two terms in step 2 are equal, so the move is exactly zero.
+      Choose the third mistake in the demo to see it on the ant.
+    </p>
+    <div class="tblwrap"><table class="num" id="tLate"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Step 5 &mdash; a step has to multiply</h2>
+    <p>
+      The simplest wheel code adds a fixed amount to the zoom, and the short
+      <a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/wheel_event">example on MDN's page about the wheel event</a>
+      does that too. It is fine for showing what the event is. On a canvas the same amount is a huge step when you are zoomed
+      out and nothing when you are zoomed in. At 10%, adding 0.1 doubles the picture, and one notch the other way leaves
+      no picture at all. At 1,600% it changes the picture by 0.6%. Multiply by 1.1 instead and a
+      notch looks the same everywhere: <b data-v="double.notch">7.3</b> of them double the picture at any zoom, and
+      <b data-v="ladder">100</b> go all the way from 2% to 25,600%.
+    </p>
+    <div class="tblwrap"><table class="num" id="tStep"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Step 6 &mdash; one gesture, any number of events</h2>
+    <p>
+      A mouse wheel sends a few large numbers and a trackpad sends many small ones. Code that looks only at the direction and
+      multiplies by 1.1 each time works with the mouse. Cut the same 600 px of travel into 60 events and it
+      zooms <b data-v="w.sign.60">304</b> times instead of <b data-v="w.exp.60">1.77</b>. What you want is a rule where adding up travel means multiplying factors,
+      and the exponential does exactly that: <code>factor = exp(&minus;travel &times; rate)</code>.
+      It also undoes itself. Multiplying by 1 plus a share of the travel, a shortcut that looks the same for small steps, does not:
+      six notches in and six out end at <b data-v="back">0.94</b> of the zoom you started with.
+    </p>
+    <div class="tblwrap"><table class="num" id="tSplit"></table></div>
+    <p class="lbl">THE SAME HANDLER, FOUR KINDS OF EVENT</p>
+    <div class="tblwrap"><table class="num" id="tUnit"></table></div>
+    <p class="note">
+      <code>deltaMode</code> says whether the number is in pixels or in lines
+      (<a href="https://developer.mozilla.org/en-US/docs/Web/API/WheelEvent/deltaMode">MDN</a>). Three lines per notch is
+      <a href="https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfoa">the default in Windows</a>.
+      Read those 3 as pixels and it takes <span data-v="double.line">242</span> notches to double the picture. A trackpad pinch arrives as a wheel event with
+      <code>ctrlKey</code> set, although nobody pressed Ctrl. Chromium builds its number so that <code>Math.exp(-deltaY/100)</code> gives
+      the scale back, and lists the reasons in
+      <a href="https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/input/touchpad_pinch_event_queue.cc">a comment in its source</a>:
+      deltas should add up, and the opposite scale should give the opposite delta.
+      A real Ctrl plus a real notch has the same flag, so I treat steps of 50 px and more as a mouse. That is a guess, and a slow mouse wheel with fine steps will fool it.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 7 &mdash; in and out again: rounding, not floating point</h2>
+    <p>
+      Zoom in, zoom out, and you should be back where you were. I expected tiny errors to build up, and they do not matter:
+      after 1,000 random notches, all undone, the picture is off by less than a billionth of a pixel. What does
+      matter is storing rounded numbers, a zoom of 133% or an offset of whole pixels. Even that costs nothing if you
+      go in first and then out, for every pointer position. Rounding is off by half a pixel at most, a notch out shrinks that to 0.45, and the next rounding removes it.
+      Go out first and every notch back in makes the error larger:
+      twenty notches out and back in leave the picture <b data-v="t.out.place.20.avg">8.7 px</b> off with whole pixels,
+      and with whole percents you return to <b data-v="t.out.zoom.20.zoom">108%</b> instead of 100%.
+    </p>
+    <div class="tblwrap"><table class="num" id="tTrip"></table></div>
+    <p class="lbl">POINTER IN A NEW PLACE FOR EVERY NOTCH, AVERAGE OF 200 RANDOM WALKS</p>
+    <div class="tblwrap"><table class="num" id="tWalk"></table></div>
+    <p class="note">
+      A 10% step on whole percents also gets stuck: going out it never gets below <span data-v="jam.out">5%</span>, and from
+      <span data-v="jam.in">4%</span> it cannot go in. Repeating a round trip with the pointer held still adds nothing, ten trips are off by as much as one.
+      So round for the label and keep the real number. One place where the size of the number does matter: stored as 32-bit floats, neighbouring positions at
+      25,600% are more than half a pixel apart from <span data-v="reach.24">32,768</span> units on. With the 64-bit
+      numbers of JavaScript that happens at <span data-v="reach.53">17.6 trillion</span>.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 8 &mdash; two fingers</h2>
+    <p>
+      With two fingers down, each finger should stay on the spot it touched. Zoom by the ratio of the distances between them,
+      now over before, about the point halfway between them. Then move the picture by as much as that halfway point moved. Leave out
+      the second part and two fingers that travel (60, 40) together leave the picture <b data-v="stay">72.1 px</b> behind. Two fingers
+      have four coordinates and a camera has three numbers, so there is one thing it cannot follow: a twist. Turn your
+      fingers by 10&deg; at 200 px apart and each is <b data-v="twist.10">17.4 px</b> off its spot, and no zoom or
+      move can repair that without rotating the map.
+    </p>
+    <div class="tblwrap"><table class="num" id="tPinch"></table></div>
+    <p class="note">
+      Work with the change since the last event, never since the start. Then a finger that lifts or lands cannot make the map jump.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 9 &mdash; which grid lines to draw</h2>
+    <p>
+      A line every 20 units is right at 100% and useless elsewhere: at 2% it puts 2,501 lines across the canvas, and at 25,600% most
+      views have none. So pick the spacing from the zoom. Ask how many units 20 px cover, and take the next number in the
+      series 1, 2, 5, 10, 20, 50 and so on, which also runs downwards to 0.5 and 0.2. Over the whole range of zooms the lines then stay
+      between <b data-v="g.one.near">20 px</b> and <b data-v="g.one.far">50 px</b> apart. With powers of ten alone it would
+      be anything up to <b data-v="g.tens.far">200 px</b>. Every line that is a multiple of the next power of ten is drawn stronger and gets a number.
+    </p>
+    <div class="tblwrap"><table class="num" id="tGrid"></table></div>
+    <p class="note">
+      Do not make every fifth line the strong one: when the lines are 2 apart that is 10, but when they are 5 apart it is 25.
+      And count lines in whole numbers, then divide. 3 &times; 0.1 is 0.30000000000000004 in JavaScript, 3 / 10 is 0.3.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 10 &mdash; fit, selection, and the way there</h2>
+    <p>
+      Zoom to fit is the largest zoom at which a box still fits inside some padding, with the box centred. Zoom to selection is the same
+      thing with the box around what you selected, and it needs the upper limit, or a tiny object would ask for an absurd zoom. The interesting part is the way there.
+      The obvious animation slides the three numbers evenly from old to new, and it throws the destination off the
+      canvas: on the way to the lighthouse it starts <b data-v="fly.slide.lighthouse.start">346 px</b> from the middle and gets
+      <b data-v="fly.slide.lighthouse.far">1,388 px</b> away first. On the way to the ant it is <b data-v="fly.slide.ant.far">76,649 px</b>.
+      Any two views have one point that sits in the same place in both. Keep that point still, let the zoom grow by equal factors, and the destination only ever comes closer.
+    </p>
+    <div class="ctl"><label for="cFly">Fly to</label><select id="cFly"></select></div>
+    <p class="lbl" id="flyTitle"></p>
+    <p class="key"><span style="--c:#0d9488">Steady flight</span><span style="--c:#c2410c">Sliding three numbers</span></p>
+    <div class="plot" id="plot"></div>
+    <div class="tblwrap" style="margin-top:10px"><table class="num" id="tFly"></table></div>
+    <p class="note">
+      This is about sliding the corner in world units. If you slide the offset in pixels instead, which is what a CSS transition on
+      <code>translate</code> and <code>scale</code> does, the destination comes in on a straight line. The speed stays uneven either way: halfway to the ant
+      <span data-v="half">88%</span> of all the zooming is done. For long trips at a high zoom there is something better, a path that zooms out, travels and zooms in again, by van Wijk and Nuij;
+      <a href="https://d3js.org/d3-interpolate/zoom">d3 has it as interpolateZoom</a>. I did not build that here.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 11 &mdash; without a mouse, without motion</h2>
+    <p>
+      Dragging and pinching need a steady hand, and the accessibility guidelines ask for another way to do both
+      (<a href="https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html">2.5.7</a>,
+      <a href="https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html">2.5.1</a>). Here every move has a button, and the places are real buttons
+      in the document, so Tab and a screen reader find them even when they are off the map. When one gets the focus, the map goes to it. Keyboard zoom keeps the
+      focused place still, for the same reason the wheel keeps the pointer's spot still. The zoom level and the places in view are written out once you pause, not
+      on every notch. If your system asks for reduced motion, flights and glides are replaced by a jump.
+    </p>
+    <div class="tblwrap"><table class="num keys">
+      <tr><th>key</th><th>what it does when the map has the focus</th></tr>
+      <tr><td><kbd>arrows</kbd></td><td>look 60 px that way, 240 px with Shift</td></tr>
+      <tr><td><kbd>+</kbd> <kbd>&minus;</kbd></td><td>three notches in or out, about the focused place or the middle</td></tr>
+      <tr><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></td><td>100%, the whole island, the selection (Shift 1 and Shift 2 work too, <a href="https://help.figma.com/hc/en-us/articles/360041065034-Adjust-your-zoom-and-view-options">as in Figma</a>)</td></tr>
+      <tr><td><kbd>Enter</kbd> <kbd>Space</kbd></td><td>select or unselect the focused place</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>leave the map, so that the wheel scrolls the page again</td></tr>
+      <tr><td><kbd>Ctrl</kbd> with <kbd>+</kbd> <kbd>&minus;</kbd> <kbd>0</kbd></td><td>not touched, that is the browser's own zoom</td></tr>
+    </table></div>
+    <p class="note">
+      Single-letter and number keys are only allowed like this because they work while the map has the focus
+      (<a href="https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html">2.1.4</a>).
+      If you let the map glide after a drag, work it out from the time and not per frame. Multiplying the speed by 0.95 in every frame
+      sends a picture let go at 1,000 px per second <span data-v="glide.60">333 px</span> further on a 60 Hz screen and <span data-v="glide.120">167 px</span> on a 120 Hz one;
+      a formula in time gives <span data-v="glide.time">325 px</span> on both.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>What this page does not cover</h2>
+    <ul class="plain">
+      <li>Real hands and real devices. The gestures were built by a script, and I tested in Chromium with synthetic wheel, pinch and touch events. No Firefox, no Safari, no physical trackpad.</li>
+      <li>Whether people find one version easier. I measured distances, not users.</li>
+      <li>Rotation. It adds a fourth number to the camera and fixes the twist in step 8.</li>
+      <li>Thousands of objects, where you only draw what is in view, and how sharp text stays while a large picture is being scaled.</li>
+      <li>Saving the view in the address bar, a small overview map, and editing on the canvas.</li>
+    </ul>
+  </div>
+
+</section>
+
+<section id="build" class="stack hidden">
+  <div class="card">
+    <h2>1. The camera</h2>
+    <p>
+      Two conversions and a pan. Keep these three small functions free of any page code, because
+      everything else is built from them and they are easy to test.
+    </p>
+    <pre id="code1"></pre>
+  </div>
+  <div class="card">
+    <h2>2. Zoom about a point</h2>
+    <p>
+      <code>zoomAt</code> is step 2 and step 4 together: cut the zoom to the limit, then move the corner. The brackets around the two
+      divisions matter a little. Without them, a notch at the limit can change the last digit of the corner.
+    </p>
+    <pre id="code2"></pre>
+  </div>
+  <div class="card">
+    <h2>3. From a wheel event to a factor</h2>
+    <p>
+      Bring every event to pixels first, then take the exponential. The pinch rate of 1 / 100 is the one from
+      Chromium's source; the rate for the mouse makes 100 px exactly one step of 1.1.
+    </p>
+    <pre id="code3"></pre>
+  </div>
+  <div class="card">
+    <h2>4. Listen to the wheel without trapping the page</h2>
+    <p>
+      A canvas in the middle of an article must not swallow the scrolling. This one takes the wheel when it has the focus, or when Ctrl is held, which
+      includes a trackpad pinch. Otherwise it shows a hint and lets the page scroll. <code>passive: false</code> is needed
+      because the handler calls <code>preventDefault</code>.
+    </p>
+    <pre id="code4"></pre>
+  </div>
+  <div class="card">
+    <h2>5. Drag and pinch with one set of handlers</h2>
+    <p>
+      Keep the last position of each finger. One finger down is a pan, two are a pinch. Under 4 px it is still a click, so the places on the map stay clickable.
+      Capture the pointer only when the drag really starts; do it on press and the click goes to the map and not to the place.
+    </p>
+    <pre id="code5"></pre>
+  </div>
+  <div class="card">
+    <h2>6. Fit a box, and fly there</h2>
+    <p>
+      <code>flight</code> is the animation from step 10. When both views have the same zoom there is no fixed point, so it becomes a plain slide.
+      The easing bends the time, never the path.
+    </p>
+    <pre id="code6"></pre>
+  </div>
+  <div class="card">
+    <h2>7. The grid</h2>
+    <p>
+      The step is kept as a digit and a power of ten, not as one number, so that the lines can be counted in whole numbers.
+      The tiny tolerance matters: two wheel events of 10 px out and one of 20 px back in leave the zoom at 0.9999999999999999, so 20 px
+      cover 20.000000000000004 units, and without it the grid would jump from lines 20 apart to lines 50 apart.
+    </p>
+    <pre id="code7"></pre>
+  </div>
+  <div class="card">
+    <h2>8. Keyboard, focus, and a trap in overflow: hidden</h2>
+    <p>
+      Focus a button that lies outside an <code>overflow: hidden</code> box and the browser scrolls the box to show it, without any scrollbar.
+      Your camera knows nothing about that and everything is drawn in the wrong place. <code>overflow: clip</code> cuts just the same but
+      <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overflow">cannot be scrolled</a>, so the map decides where to go.
+    </p>
+    <pre id="code8"></pre>
+    <p class="lbl" style="margin-top:14px">THE MARKUP AND THE ONE CSS RULE</p>
+    <pre id="code8b"></pre>
+  </div>
+  <div class="card">
+    <h2>9. Glide by the clock, and speak once</h2>
+    <p>
+      The glide asks how much time has passed, so a slow frame does not shorten it. The sentence for the screen reader waits until nothing has
+      moved for a third of a second.
+    </p>
+    <pre id="code9"></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">
+      DesignFromZero &middot; Day 86 &middot; Pan and zoom canvas. Related days:
+      <a href="day76-drag-threshold.html">the drag threshold</a>,
+      <a href="day66-marquee-select.html">marquee selection</a>,
+      <a href="day80-roving-tabindex.html">roving tabindex</a>.
+    </p>
+  </div>
+</footer>
+</div>
+
+<script>
+// ===== ENGINE:BEGIN =====
+// ======================================================================
+// A pan and zoom camera, and the measurements made with it.
+//
+// Six parts, none of which touch a screen:
+//
+//   1. CAMERA   three numbers, two conversions, one zoom that pins a point
+//   2. INPUT    a wheel and two fingers, turned into camera moves
+//   3. VIEWS    fit a box, and fly from one view to another
+//   4. GRID     which lines to draw at this zoom
+//   5. ISLAND   the invented places on the map
+//   6. TESTS    the wrong versions, and what each of them costs
+//
+// A camera is { x, y, k }: the world point in the top left corner of the
+// canvas, and the zoom. Canvas positions are CSS pixels from that corner.
+// ======================================================================
+const ENGINE = (() => {
+
+  // ------------------------------------------------------------- settings
+  const LIMITS = { min: 0.02, max: 256 };
+  const STEP = 1.1;                    // what one notch of a mouse wheel does
+  const NOTCH = 100;                   // the pixels Chromium reports for it
+  const LINES = 3;                     // or the lines, where a browser counts those
+  const VIEW = { w: 1000, h: 600 };    // the canvas used for every measurement
+  const SEED = 20260086;
+
+  // ----------------------------------------------------------- the camera
+  function toScreen(cam, p) { return { x: (p.x - cam.x) * cam.k, y: (p.y - cam.y) * cam.k }; }
+  function toWorld(cam, p) { return { x: cam.x + p.x / cam.k, y: cam.y + p.y / cam.k }; }
+  function limit(k) { return Math.min(LIMITS.max, Math.max(LIMITS.min, k)); }
+
+  // Change the zoom to k and keep whatever is under canvas point p under p.
+  function zoomTo(cam, p, k) {
+    return {
+      x: cam.x + (p.x / cam.k - p.x / k),
+      y: cam.y + (p.y / cam.k - p.y / k),
+      k: k
+    };
+  }
+
+  // The limit comes first: the move has to use the zoom you really get.
+  function zoomAt(cam, p, factor) { return zoomTo(cam, p, limit(cam.k * factor)); }
+
+  // Move the picture by dx, dy canvas pixels, at any zoom.
+  function pan(cam, dx, dy) { return { x: cam.x - dx / cam.k, y: cam.y - dy / cam.k, k: cam.k }; }
+
+  // ------------------------------------------------------------- the wheel
+  // deltaMode 0 is pixels, 1 is lines, 2 is pages.
+  function wheelPixels(delta, mode, page) {
+    return mode === 1 ? delta * NOTCH / LINES : mode === 2 ? delta * page : delta;
+  }
+
+  // Equal travel, equal factor. A trackpad pinch arrives as a wheel event
+  // with ctrlKey set and small steps, and has its own rate.
+  function wheelFactor(delta, mode, ctrl, page) {
+    const px = wheelPixels(delta, mode, page);
+    const pinching = ctrl && Math.abs(px) < NOTCH / 2;
+    return Math.exp(-px * (pinching ? 1 / 100 : Math.log(STEP) / NOTCH));
+  }
+
+  // ----------------------------------------------------------- two fingers
+  // The fingers were at a0 and b0, now they are at a1 and b1.
+  function pinch(cam, a0, b0, a1, b1) {
+    const apart = (a, b) => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    const from = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
+    const to = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
+    return pan(zoomAt(cam, from, apart(a1, b1) / apart(a0, b0)), to.x - from.x, to.y - from.y);
+  }
+
+  // ------------------------------------------------------ fit and selection
+  function bounds(boxes) {
+    const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
+    return { x: x, y: y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+  }
+
+  // The largest zoom at which the box fits inside the padding, box centred.
+  function fit(box, view, pad) {
+    const k = limit(Math.min((view.w - 2 * pad) / box.w, (view.h - 2 * pad) / box.h));
+    return { x: box.x + box.w / 2 - view.w / 2 / k, y: box.y + box.h / 2 - view.h / 2 / k, k: k };
+  }
+
+  // ---------------------------------------------------- from view to view
+  // s runs from 0 to 1. The zoom grows by equal factors, and the corner
+  // moves so that the one point both views show in the same place stays put.
+  function flight(a, b, s) {
+    if (s >= 1) return b;
+    const k = a.k * Math.pow(b.k / a.k, s);
+    const same = Math.abs(Math.log(b.k / a.k)) < 1e-9;
+    const w = same ? s : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k);
+    return { x: a.x + (b.x - a.x) * w, y: a.y + (b.y - a.y) * w, k: k };
+  }
+
+  // How far a picture has glided t ms after you let go, from its speed in
+  // px per ms. It asks for the time, not for the number of frames.
+  function glide(speed, t, tau) { return speed * tau * (1 - Math.exp(-t / tau)); }
+
+  // -------------------------------------------------------------- the grid
+  // The smallest of ... 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50 ... that keeps the
+  // lines at least `least` pixels apart. Kept as a digit and a power of ten.
+  function gridStep(k, least, digits) {
+    const need = least / k, power = Math.floor(Math.log10(need));
+    for (const digit of digits || [1, 2, 5]) {
+      if (digit * Math.pow(10, power) >= need * (1 - 1e-9)) return { digit: digit, power: power };
+    }
+    return { digit: 1, power: power + 1 };
+  }
+
+  // The lines between two world positions. Dividing by a power of ten, not
+  // multiplying by 0.1, is what makes the third line 0.3. Every line that is
+  // a multiple of the next power of ten is a strong one.
+  function gridLines(from, to, step) {
+    const ten = Math.pow(10, Math.abs(step.power)), out = [];
+    const at = (i) => (step.power < 0 ? i * step.digit / ten : i * step.digit * ten);
+    for (let i = Math.ceil(from / at(1)); i <= Math.floor(to / at(1)); i++) {
+      out.push({ at: at(i) + 0, strong: i % (10 / step.digit) === 0 });
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ the island
+  const ISLAND = { x: 110, y: 40, w: 1040, h: 710 };
+  const PLACES = [
+    { id: "lighthouse", name: "Lighthouse",  x: 1010, y: 110, w: 56, h: 92 },
+    { id: "castle",     name: "Castle ruin", x: 800, y: 150, w: 110, h: 90 },
+    { id: "forest",     name: "Forest",      x: 440, y: 120, w: 250, h: 160 },
+    { id: "mill",       name: "Old mill",    x: 300, y: 200, w: 70, h: 84 },
+    { id: "lake",       name: "Lake",        x: 600, y: 330, w: 200, h: 110 },
+    { id: "camp",       name: "Campsite",    x: 880, y: 400, w: 100, h: 80 },
+    { id: "village",    name: "Village",     x: 330, y: 400, w: 190, h: 130 },
+    { id: "harbour",    name: "Harbour",     x: 170, y: 520, w: 130, h: 90 },
+    { id: "ant",        name: "Ant",         x: 990.2, y: 580.6, w: 0.4, h: 0.22 },
+    { id: "beach",      name: "South beach", x: 560, y: 650, w: 220, h: 50 }
+  ];
+
+  // ======================================================================
+  // The wrong versions, and what they cost
+  // ======================================================================
+  function zoomLate(cam, p, factor) {  // the limit comes after the move
+    const next = zoomTo(cam, p, cam.k * factor);
+    next.k = limit(next.k);
+    return next;
+  }
+  const RULES = {
+    pointer: zoomAt,
+    centre: (cam, p, factor, view) => zoomAt(cam, { x: view.w / 2, y: view.h / 2 }, factor),
+    corner: (cam, p, factor) => zoomAt(cam, { x: 0, y: 0 }, factor),
+    late: zoomLate
+  };
+
+  // Put the pointer on every pixel of the canvas, turn the wheel, and see
+  // where the spot under it went. Left to right and top to bottom do not
+  // affect each other, so 1,000 runs cover all 600,000 positions. One result
+  // per entry in `counts`: average and largest distance, and the share of
+  // the spots that left the canvas.
+  function drift(rule, counts, start) {
+    const last = Math.max(...counts), runs = counts.map(() => ({ x: [], y: [] }));
+    for (let i = 0; i < VIEW.w; i++) {
+      const p = { x: i, y: Math.min(i, VIEW.h - 1) }, spot = toWorld(start, p);
+      let cam = start;
+      for (let n = 1; n <= last; n++) {
+        cam = RULES[rule](cam, p, STEP, VIEW);
+        const q = counts.indexOf(n), s = toScreen(cam, spot);
+        if (q < 0) continue;
+        runs[q].x.push({ off: s.x - p.x, in: s.x >= 0 && s.x < VIEW.w });
+        if (i < VIEW.h) runs[q].y.push({ off: s.y - p.y, in: s.y >= 0 && s.y < VIEW.h });
+      }
+    }
+    return runs.map((r) => {
+      let sum = 0, worst = 0, gone = 0;
+      for (const x of r.x) for (const y of r.y) {
+        const d = Math.hypot(x.off, y.off);
+        sum += d;
+        if (d > worst) worst = d;
+        if (!x.in || !y.in) gone += 1;
+      }
+      const all = r.x.length * r.y.length;
+      return { avg: sum / all, worst: worst, gone: gone / all, positions: all };
+    });
+  }
+
+  // Four ways to turn one wheel event into a new zoom. d is in pixels.
+  const WHEELS = {
+    sign: (k, d) => k * (d < 0 ? STEP : 1 / STEP),
+    add: (k, d) => k - d * 0.001,
+    share: (k, d) => k * (1 - d * 0.001),
+    exp: (k, d) => k * wheelFactor(d, 0, false, 0)
+  };
+  function turn(rule, k, events, delta) {
+    for (let i = 0; i < events; i++) k = WHEELS[rule](k, delta);
+    return k;
+  }
+
+  // ------------------------------------------- storing rounded numbers
+  // A half rounds up, also when the float is a hair below it.
+  function round(v) { return Math.floor(v + 0.5 + 1e-9); }
+
+  // zoomAt, but the zoom is kept in whole percent, or the offset of the
+  // picture in whole pixels, or both. The rounded zoom is used for the move,
+  // so the point under the pointer does stay put in each single step.
+  function zoomRounded(cam, p, factor, store) {
+    const k = limit(cam.k * factor), next = zoomTo(cam, p, store.zoom ? round(k * 100) / 100 : k);
+    if (!store.place) return next;
+    return { x: -round(-next.x * next.k) / next.k, y: -round(-next.y * next.k) / next.k, k: next.k };
+  }
+  const STORES = { exact: {}, zoom: { zoom: true }, place: { place: true }, both: { zoom: true, place: true } };
+  const HOME = { x: 0, y: 0, k: 1 };
+
+  // How far apart do two cameras put the same picture? Measured at the four
+  // corners of the canvas, along one axis at a time.
+  function shift(a, b) {
+    const one = (s) => toScreen(b, toWorld(a, s)), p = one({ x: 0, y: 0 }), q = one({ x: VIEW.w, y: VIEW.h });
+    return { x: Math.max(Math.abs(p.x), Math.abs(q.x - VIEW.w)), y: Math.max(Math.abs(p.y), Math.abs(q.y - VIEW.h)) };
+  }
+
+  // n notches one way and n back with the pointer held still, again for all
+  // 600,000 positions.
+  function roundTrip(first, n, store, times) {
+    const sx = [], sy = [];
+    let zoom = 1;
+    for (let i = 0; i < VIEW.w; i++) {
+      const p = { x: i, y: Math.min(i, VIEW.h - 1) };
+      let cam = HOME;
+      for (let t = 0; t < (times || 1); t++) for (let j = 0; j < 2 * n; j++) {
+        cam = zoomRounded(cam, p, (first === "in") === (j < n) ? STEP : 1 / STEP, STORES[store]);
+      }
+      const s = shift(HOME, cam);
+      sx.push(s.x);
+      if (i < VIEW.h) sy.push(s.y);
+      zoom = cam.k;
+    }
+    let sum = 0, worst = 0;
+    for (const x of sx) for (const y of sy) { const d = Math.hypot(x, y); sum += d; if (d > worst) worst = d; }
+    return { avg: sum / (sx.length * sy.length), worst: worst, zoom: zoom };
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), 1 | t);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Random notches at random places, never more than 15 from where it began,
+  // and then every one of them undone in reverse order.
+  const JOURNEYS = 200;
+  function journeys(steps, store) {
+    let sum = 0, worst = 0, zoomOff = 0;
+    for (let j = 0; j < JOURNEYS; j++) {
+      const rnd = mulberry32(SEED + 7919 * j), path = [];
+      let level = 0, cam = HOME;
+      for (let i = 0; i < steps; i++) {
+        const p = { x: Math.floor(rnd() * VIEW.w), y: Math.floor(rnd() * VIEW.h) };
+        let up = rnd() < 0.5;
+        if (Math.abs(level) >= 15) up = level < 0;
+        level += up ? 1 : -1;
+        path.push({ p: p, up: up });
+      }
+      for (const s of path) cam = zoomRounded(cam, s.p, s.up ? STEP : 1 / STEP, STORES[store]);
+      for (const s of path.reverse()) cam = zoomRounded(cam, s.p, s.up ? 1 / STEP : STEP, STORES[store]);
+      const s = shift(HOME, cam), d = Math.hypot(s.x, s.y);
+      sum += d;
+      worst = Math.max(worst, d);
+      if (Math.abs(cam.k - 1) > 1e-9) zoomOff += 1;
+    }
+    return { avg: sum / JOURNEYS, worst: worst, zoomOff: zoomOff };
+  }
+
+  // The first world position at which neighbouring numbers are more than half
+  // a canvas pixel apart. digits: 24 for 32-bit floats, 53 for 64-bit ones.
+  function reach(k, digits) {
+    let x = 1;
+    while (x * Math.pow(2, 1 - digits) * k <= 0.5) x *= 2;
+    return x;
+  }
+
+  // How far does each finger end up from the spot it was put down on?
+  function fingerMiss(move, a0, b0, a1, b1) {
+    const cam = move(HOME, a0, b0, a1, b1);
+    return [[a0, a1], [b0, b1]].map((f) => { const s = toScreen(cam, toWorld(HOME, f[0])); return Math.hypot(s.x - f[1].x, s.y - f[1].y); });
+  }
+  const PINCHES = {
+    full: pinch,
+    stay: (cam, a0, b0, a1, b1) => {   // zooms at the middle, forgets that the middle moved
+      const dx = (a1.x + b1.x - a0.x - b0.x) / 2, dy = (a1.y + b1.y - a0.y - b0.y) / 2;
+      return pan(pinch(cam, a0, b0, a1, b1), -dx, -dy);
+    }
+  };
+
+  // Every zoom from the lowest to the highest, on an even ladder of ratios.
+  function gridSweep(least, digits, samples) {
+    let near = Infinity, far = 0;
+    for (let i = 0; i <= samples; i++) {
+      const k = LIMITS.min * Math.pow(LIMITS.max / LIMITS.min, i / samples), g = gridStep(k, least, digits);
+      const px = g.digit * Math.pow(10, g.power) * k;
+      near = Math.min(near, px);
+      far = Math.max(far, px);
+    }
+    return { near: near, far: far };
+  }
+
+  // The obvious way to get from view to view: slide all three numbers evenly.
+  function slide(a, b, s) { return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s, k: a.k + (b.k - a.k) * s }; }
+
+  // Where is the destination during a flight? Distance in px from the middle
+  // of the canvas to the spot that will end up there.
+  function flightPath(move, a, b, view, samples) {
+    const goal = toWorld(b, { x: view.w / 2, y: view.h / 2 }), out = [];
+    for (let i = 0; i <= samples; i++) {
+      const q = toScreen(move(a, b, i / samples), goal);
+      out.push(Math.hypot(q.x - view.w / 2, q.y - view.h / 2));
+    }
+    return out;
+  }
+
+  // Gliding the frame-by-frame way: the speed is multiplied once per frame.
+  function glideByFrames(speed, hz, keep) {
+    let far = 0;
+    for (let v = speed; v > 1e-9; v *= keep) far += v * 1000 / hz;
+    return far;
+  }
+
+  return { LIMITS: LIMITS, STEP: STEP, NOTCH: NOTCH, LINES: LINES, VIEW: VIEW, SEED: SEED, toScreen: toScreen, toWorld: toWorld, limit: limit,
+           zoomTo: zoomTo, zoomAt: zoomAt, pan: pan, wheelPixels: wheelPixels, wheelFactor: wheelFactor, pinch: pinch, bounds: bounds, fit: fit,
+           flight: flight, glide: glide, gridStep: gridStep, gridLines: gridLines, ISLAND: ISLAND, PLACES: PLACES, zoomLate: zoomLate, RULES: RULES,
+           drift: drift, WHEELS: WHEELS, turn: turn, round: round, zoomRounded: zoomRounded, STORES: STORES, HOME: HOME, shift: shift, roundTrip: roundTrip,
+           mulberry32: mulberry32, JOURNEYS: JOURNEYS, journeys: journeys, reach: reach, fingerMiss: fingerMiss, PINCHES: PINCHES, gridSweep: gridSweep,
+           slide: slide, flightPath: flightPath, glideByFrames: glideByFrames };
+})();
+// ===== ENGINE:END =====
+</script>
+
+<script>
+const el = (id) => document.getElementById(id);
+const E = ENGINE;
+function showTab(name) {
+  const tabs = { demo: "tabDemo", und: "tabUnd", build: "tabBuild" };
+  for (const t in tabs) {
+    el(t).classList.toggle("hidden", t !== name);
+    el(tabs[t]).classList.toggle("tab-active", t === name);
+  }
+  if (name === "und") drawChart();
+}
+function table(id, head, rows) {
+  el(id).innerHTML =
+    "<tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" +
+    rows.map((r) => "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" + r.cells.map((c) => "<td>" + c + "</td>").join("") + "</tr>").join("");
+}
+const num = (v, d) => v.toLocaleString("en-US", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+const px1 = (v) => num(v, 1) + " px";
+const pct1 = (v) => num(100 * v, 1) + "%";
+const zoomText = (k) => num(100 * k, k < 0.0995 ? 1 : 0) + "%";
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+// --------------------------------------------------------------- the island
+// Drawn by a script, in world units, once per map.
+const COAST = [[150, 300], [230, 180], [380, 110], [560, 70], [740, 90], [900, 60], [1040, 84], [1122, 200], [1090, 330], [1130, 460], [1080, 600], [950, 690],
+  [800, 704], [640, 730], [480, 690], [360, 720], [240, 680], [160, 625], [215, 560], [165, 500], [135, 420]];
+function smooth(points) {
+  const n = points.length, f = (v) => v.toFixed(1);
+  let d = "M" + points[0].join(" ");
+  for (let i = 0; i < n; i++) {
+    const a = points[(i + n - 1) % n], b = points[i], c = points[(i + 1) % n], e = points[(i + 2) % n];
+    d += "C" + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(f).join(" ");
+  }
+  return d + "Z";
+}
+function drawIsland() {
+  const rnd = E.mulberry32(E.SEED), coast = smooth(COAST), between = (a, b) => a + (b - a) * rnd();
+  const house = (x, y, s, roof) => '<path fill="#fff7e6" d="M' + x + " " + y + "h" + s + "v" + -0.7 * s + "h" + -s + 'z"/><path fill="' + roof + '" d="M' + (x - 2) + " " + (y - 0.7 * s) + "h" + (s + 4) + "l" + -(s / 2 + 2) + " " + -0.55 * s + 'z"/>';
+  let g = '<path d="' + coast + '" fill="#d6edf6" stroke="#d6edf6" stroke-width="64" stroke-linejoin="round"/><path d="' + coast + '" fill="#cfe5b0" stroke="#f3e3b3" stroke-width="20" stroke-linejoin="round"/>';
+  g += '<path fill="#bcd99a" d="' + smooth([[400, 190], [560, 100], [740, 130], [880, 120], [930, 230], [800, 300], [640, 300], [470, 310]]) + '"/>';
+  g += '<path fill="#bcd99a" d="' + smooth([[820, 380], [960, 350], [1040, 430], [1000, 520], [880, 530], [800, 470]]) + '"/>';
+  // roads, a river and the lake
+  g += '<path fill="none" stroke="#f8efd6" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M262 560C320 540 360 500 425 470S560 520 640 510S800 480 890 450S1010 320 1034 210M425 470C400 380 350 320 336 290M640 510C660 580 660 620 668 660M760 490C850 540 930 560 975 584"/>';
+  g += '<path fill="none" stroke="#8fcbe3" stroke-width="10" d="M850 246C820 290 770 300 748 345M632 400C590 460 560 560 520 620S490 680 486 700"/>';
+  g += '<path fill="#8fcbe3" stroke="#f3e3b3" stroke-width="5" d="' + smooth([[606, 384], [640, 340], [700, 334], [770, 346], [798, 388], [750, 430], [680, 436], [630, 424]]) + '"/>';
+  // the forest
+  const trees = [];
+  for (let i = 0; i < 74; i++) { const a = between(0, 6.283), r = Math.sqrt(rnd()); trees.push([565 + 118 * r * Math.cos(a), 206 + 70 * r * Math.sin(a), between(9, 15)]); }
+  trees.sort((a, b) => a[1] - b[1]);
+  for (const t of trees) g += '<circle cx="' + t[0].toFixed(1) + '" cy="' + t[1].toFixed(1) + '" r="' + t[2].toFixed(1) + '" fill="' + (rnd() < 0.5 ? "#4f9a5f" : "#3f8452") + '"/>';
+  // the village
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+    if (r === 2 && c > 1 && c < 4) continue;
+    g += house(Math.round(338 + c * 31 + between(-3, 3)), Math.round(428 + r * 32 + between(-3, 3)), 17, ["#d9694f", "#c9573f", "#b86f52"][Math.floor(rnd() * 3)]);
+  }
+  g += '<path fill="#fffdf7" d="M415 500v-34h22v34z"/><path fill="#6b7fa3" d="M411 466h30l-15-34z"/>';
+  // the harbour
+  g += '<path fill="#a8815c" d="M176 556h78v7h-78zM196 563h6v34h-6zM226 563h6v28h-6z"/><path fill="#fff" d="M180 594h34l-7 12h-20zM236 592h24l-5 9h-14z"/><path fill="#e2574c" d="M196 592v-28l16 26z"/><path fill="#3b82a8" d="M247 590v-20l11 18z"/>' + house(262, 562, 24, "#4f6f94");
+  // lighthouse, castle, mill, tents
+  g += '<path fill="#fff" stroke="#cbd5e1" stroke-width="1.5" d="M1022 202l6-66h20l6 66z"/><path fill="#e2574c" d="M1026.400 158l1.300-13h20.600l1.300 13zM1023.600 186l1.300-13h26.200l1.300 13z"/><path fill="#334155" d="M1026 136v-3h24v3z"/><path data-art="lamp" fill="#fde047" d="M1030 118h16v15h-16z"/><path fill="#e2574c" d="M1027 118h22l-11-9z"/>';
+  g += '<path fill="#b9b3a7" d="M804 240v-58h9v8h8v-8h9v26h36v-18h9v8h8v-8h9v8h8v42h-34v-18a9 9 0 0 0-18 0v18z"/><path fill="#9c968a" d="M804 240v-20h14v20zM880 240v-28h12v28z"/>';
+  g += '<path fill="#fffaf0" stroke="#cdbf9f" stroke-width="1.5" d="M320 284l6-50h18l6 50z"/><path fill="#a5674a" d="M323 234h24l-12-14z"/><path fill="none" stroke="#7a5a44" stroke-width="3.500" d="M308 206l54 54M362 206l-54 54"/>';
+  for (const t of [[890, 440, "#e59a3c"], [925, 462, "#d9694f"], [948, 436, "#4f86a8"]]) g += '<path fill="' + t[2] + '" d="M' + t[0] + " " + t[1] + 'h34l-17-27z"/><path fill="#fff" fill-opacity=".55" d="M' + (t[0] + 12) + " " + t[1] + 'h10l-5-16z"/>';
+  // parasols on the beach
+  for (let i = 0; i < 7; i++) { const x = 578 + i * 31, y = 684 + 7 * Math.sin(i * 1.7); g += '<circle cx="' + x + '" cy="' + y.toFixed(1) + '" r="9" fill="' + ["#e2574c", "#fff", "#4f86a8"][i % 3] + '" stroke="#fff" stroke-width="2"/>'; }
+  // a picnic, with a visitor 0.4 units long
+  g += '<path fill="#fff" d="M984 576h14v10h-14z"/>';
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 7; c++) if ((r + c) % 2 === 0) g += '<path fill="#e2574c" d="M' + (984 + 2 * c) + " " + (576 + 2 * r) + 'h2v2h-2z"/>';
+  g += '<circle cx="994.500" cy="579" r="1.700" fill="#fff" stroke="#94a3b8" stroke-width=".15"/><circle cx="994.500" cy="579" r="1" fill="#f6c453"/>';
+  g += '<g fill="#1f1a17"><path fill="none" stroke="#1f1a17" stroke-width=".014" d="M990.330 580.680l-.05-.07M990.390 580.680l0-.08M990.440 580.680l.05-.07M990.330 580.740l-.05.07M990.390 580.740l0 .08M990.440 580.740l.05.07M990.550 580.700l.04-.06M990.550 580.720l.045-.01"/>' +
+    '<ellipse cx="990.270" cy="580.710" rx=".070" ry=".050"/><ellipse cx="990.390" cy="580.710" rx=".055" ry=".034"/><circle cx="990.510" cy="580.710" r=".042"/></g>';
+  return g;
+}
+
+// ------------------------------------------------------------ the two maps
+const stage = el("stageA"), twin = el("stageB");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const view = { w: 0, h: 0 };
+let camA = null, camB = null;          // left map, right map
+let spot = null;                       // where the wheel began to turn, and what was there on each map
+let motion = 0, run = 0;               // the animation and the demo that are running, if any
+const picked = new Set(["castle"]);
+const KEY_STEP = Math.pow(E.STEP, 3);  // one key press is three notches
+const mistake = () => document.querySelector("input[name=bad]:checked").value;
+const middle = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+
+(function build() {
+  const island = drawIsland();
+  for (const root of [stage, twin]) {
+    const tag = root === stage ? "button" : "div";
+    root.innerHTML = '<svg aria-hidden="true"><g class="world">' + island + '</g></svg><svg class="lines" aria-hidden="true"><path class="weak"/><path class="strong"/><g></g></svg>' +
+      E.PLACES.map((p) => "<" + tag + (tag === "button" ? ' type="button" aria-pressed="false"' : "") + ' class="place" data-id="' + p.id + '"><span>' + p.name + "</span></" + tag + ">").join("") +
+      '<svg class="marks" aria-hidden="true"></svg>';
+  }
+})();
+
+// Draw one map from its camera. The island is one group with one transform;
+// the names stay the same size, so they are placed one by one.
+function paint(root, cam) {
+  const o = E.toScreen(cam, { x: 0, y: 0 }), boxes = root.querySelectorAll(".place");
+  root.querySelector(".world").setAttribute("transform", "matrix(" + cam.k + " 0 0 " + cam.k + " " + o.x + " " + o.y + ")");
+  E.PLACES.forEach((p, i) => {
+    const b = boxes[i], c = E.toScreen(cam, middle(p));
+    const w = Math.max(24, p.w * cam.k), h = Math.max(24, p.h * cam.k);      // never smaller than a pointer can find
+    b.style.width = w + "px";
+    b.style.height = h + "px";
+    b.style.transform = "translate(" + (c.x - w / 2) + "px," + (c.y - h / 2) + "px)";
+    b.classList.toggle("small", p.w * cam.k < 10 && p.h * cam.k < 10);
+    if (root === stage) b.setAttribute("aria-pressed", picked.has(p.id)); else b.classList.toggle("on", picked.has(p.id));
+  });
+  paintGrid(root.querySelector(".lines"), cam);
+}
+
+function paintGrid(svg, cam) {
+  const step = E.gridStep(cam.k, 20), far = E.toWorld(cam, { x: view.w, y: view.h });
+  const across = E.gridLines(cam.x, far.x, step), down = E.gridLines(cam.y, far.y, step);
+  const X = (v) => ((v - cam.x) * cam.k).toFixed(2), Y = (v) => ((v - cam.y) * cam.k).toFixed(2);
+  for (const strong of [false, true]) {
+    svg.querySelector(strong ? ".strong" : ".weak").setAttribute("d",
+      across.filter((l) => l.strong === strong).map((l) => "M" + X(l.at) + " 0V" + view.h).join("") +
+      down.filter((l) => l.strong === strong).map((l) => "M0 " + Y(l.at) + "H" + view.w).join(""));
+  }
+  const name = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  svg.querySelector("g").innerHTML =
+    across.filter((l) => l.strong && X(l.at) > 30).map((l) => '<text x="' + X(l.at) + '" y="12" text-anchor="middle">' + name(l.at) + "</text>").join("") +
+    down.filter((l) => l.strong && Y(l.at) > 22).map((l) => '<text x="4" y="' + (Number(Y(l.at)) + 3.5) + '">' + name(l.at) + "</text>").join("");
+}
+
+// The ring is where you point, the dot is the spot you were pointing at.
+function paintMarks(root, cam, world, color) {
+  const svg = root.querySelector(".marks");
+  if (!spot) { svg.innerHTML = ""; return 0; }
+  const p = spot.p, s = E.toScreen(cam, world), d = Math.hypot(s.x - p.x, s.y - p.y), line = ' d="M' + p.x + " " + p.y + "L" + s.x + " " + s.y + '"/>';
+  svg.innerHTML = '<g fill="none" stroke-linecap="round"><path stroke="#fff" stroke-width="6"' + line + '<path stroke="' + color + '" stroke-width="2.5" stroke-dasharray="7 6"' + line +
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="15" stroke="#fff" stroke-width="6"/><circle cx="' + p.x + '" cy="' + p.y + '" r="15" stroke="#0f172a" stroke-width="2.5"/></g>' +
+    '<circle class="pin" cx="' + s.x + '" cy="' + s.y + '" r="5.500" fill="' + color + '" stroke="#fff" stroke-width="2"/>';
+  return d;
+}
+
+let queued = 0;
+function draw() { if (!queued) queued = requestAnimationFrame(drawNow); }
+function drawNow() {
+  cancelAnimationFrame(queued);
+  queued = 0;
+  paint(stage, camA);
+  paint(twin, camB);
+  const a = paintMarks(stage, camA, spot && spot.a, "#0f766e"), b = paintMarks(twin, camB, spot && spot.b, "#c2410c");
+  const gone = spot && !inside(E.toScreen(camB, spot.b));
+  el("offA").textContent = spot ? px1(a) + " away" : "";
+  el("offB").textContent = spot ? px1(b) + " away" + (gone ? ", off the map" : "") : "";
+  el("zoomNow").textContent = zoomText(camA.k);
+  announce();
+}
+const inside = (p) => p.x >= 0 && p.y >= 0 && p.x < view.w && p.y < view.h;
+
+// One short sentence once things have settled, for the eye and for a
+// screen reader. A turning wheel would otherwise never stop talking.
+let quiet = 0, extra = "";
+function announce(text) {
+  if (text !== undefined) extra = text + " ";
+  clearTimeout(quiet);
+  quiet = setTimeout(() => {
+    const seen = E.PLACES.filter((p) => inside(E.toScreen(camA, middle(p))));
+    el("said").textContent = extra + "Zoom " + zoomText(camA.k) + ". " + seen.length + " of " + E.PLACES.length + " places in view" +
+      (seen.length ? ": " + seen.map((p) => p.name).join(", ") : "") + ".";
+    extra = "";
+  }, 350);
+}
+
+// ------------------------------------------------------------------- moves
+function stopMotion() { cancelAnimationFrame(motion); motion = 0; run += 1; }
+
+function zoomBoth(p, factor) {
+  // a hand on a wheel trembles: under 3 px it still counts as the same spot
+  if (!spot || Math.hypot(spot.p.x - p.x, spot.p.y - p.y) > 3) spot = { p: p, a: E.toWorld(camA, p), b: E.toWorld(camB, p) };
+  camA = E.zoomAt(camA, spot.p, factor);
+  camB = E.RULES[mistake()](camB, spot.p, factor, view);
+  draw();
+}
+
+function panBoth(dx, dy) {
+  spot = null;
+  camA = E.pan(camA, dx, dy);
+  camB = E.pan(camB, dx, dy);
+  draw();
+}
+
+function pinchBoth(a0, b0, a1, b1) {
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), from = mid(a0, b0), to = mid(a1, b1), next = E.pinch(camA, a0, b0, a1, b1);
+  camB = E.pan(E.RULES[mistake()](camB, from, next.k / camA.k, view), to.x - from.x, to.y - from.y);
+  camA = next;
+  spot = null;
+  draw();
+}
+
+function flyTo(goal) {
+  stopMotion();
+  spot = null;
+  if (calm.matches) { camA = camB = goal; draw(); return; }        // no animation if you asked for none
+  const a = camA, b = camB, began = performance.now(), ms = 600;
+  const tick = (now) => {
+    const t = Math.min(1, Math.max(0, (now - began) / ms)), s = t * t * (3 - 2 * t);
+    camA = E.flight(a, goal, s);
+    camB = E.flight(b, goal, s);
+    draw();
+    motion = t < 1 ? requestAnimationFrame(tick) : 0;
+  };
+  motion = requestAnimationFrame(tick);
+}
+
+const TAU = 325;
+function letGo(vx, vy) {
+  if (calm.matches || !el("cGlide").checked || Math.hypot(vx, vy) < 0.05) return;
+  const a = camA, b = camB, began = performance.now();
+  const tick = (now) => {
+    const t = Math.max(0, now - began), dx = E.glide(vx, t, TAU), dy = E.glide(vy, t, TAU);
+    camA = E.pan(a, dx, dy);
+    camB = E.pan(b, dx, dy);
+    draw();
+    motion = t < 7 * TAU ? requestAnimationFrame(tick) : 0;
+  };
+  motion = requestAnimationFrame(tick);
+}
+
+const fitAll = () => E.fit(E.ISLAND, view, 12);
+function fitPicked() {
+  if (!picked.size) { announce("Nothing is selected. Choose a place on the map first."); return; }
+  flyTo(E.fit(E.bounds(E.PLACES.filter((p) => picked.has(p.id))), view, 44));
+}
+
+// -------------------------------------------------------------- the wheel
+const local = (e) => { const r = e.currentTarget.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+function onWheel(e) {
+  const held = e.ctrlKey || e.metaKey;
+  if (!held && !stage.contains(document.activeElement)) { hint(e.currentTarget); return; }   // not ours: the page scrolls
+  e.preventDefault();
+  stopMotion();
+  if (!held && el("wPan").checked) {
+    panBoth(-E.wheelPixels(e.deltaX, e.deltaMode, view.w), -E.wheelPixels(e.deltaY, e.deltaMode, view.h));
+  } else {
+    zoomBoth(local(e), E.wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey, view.h));
+  }
+}
+
+function hint(root) {
+  let p = root.querySelector(".hint");
+  if (!p) {
+    p = document.createElement("p");
+    p.className = "hint";
+    p.setAttribute("aria-hidden", "true");
+    p.textContent = "Click the map first, then the wheel belongs to it. Or hold Ctrl.";
+    root.append(p);
+  }
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => p.remove(), 1400);
+}
+
+// ------------------------------------------------------- mouse and fingers
+const fingers = new Map();
+let drag = null, dragged = false;
+
+function onDown(e) {
+  if (e.button > 0 || fingers.size === 2 || (e.currentTarget === twin && e.pointerType === "touch")) return;
+  stopMotion();
+  dragged = false;
+  fingers.set(e.pointerId, local(e));
+  drag = { from: local(e), on: fingers.size === 2, trail: [] };
+}
+
+function onMove(e) {
+  const old = fingers.get(e.pointerId), now = local(e);
+  if (!old) return;
+  if (fingers.size === 2) {
+    const other = [...fingers].find((f) => f[0] !== e.pointerId)[1];
+    pinchBoth(old, other, now, other);
+  } else {
+    if (!drag.on && Math.hypot(now.x - drag.from.x, now.y - drag.from.y) < 4) return;   // still a click
+    if (!drag.on) startDrag(e);
+    panBoth(now.x - old.x, now.y - old.y);
+    drag.trail.push({ t: e.timeStamp, p: now });
+  }
+  fingers.set(e.pointerId, now);
+}
+
+function startDrag(e) {
+  drag.on = true;
+  e.currentTarget.setPointerCapture(e.pointerId);                  // keep the drag when it leaves the map
+  for (const root of [stage, twin]) root.classList.add("dragging");
+}
+
+function onUp(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  dragged = drag.on;
+  for (const root of [stage, twin]) root.classList.remove("dragging");
+  const recent = drag.trail.filter((s) => e.timeStamp - s.t < 80), a = recent[0], b = recent[recent.length - 1];
+  if (!fingers.size && e.type === "pointerup" && a && b.t > a.t) letGo((b.p.x - a.p.x) / (b.t - a.t), (b.p.y - a.p.y) / (b.t - a.t));
+  drag.trail = [];
+}
+
+for (const root of [stage, twin]) {
+  root.addEventListener("wheel", onWheel, { passive: false });
+  root.addEventListener("pointerdown", onDown);
+  root.addEventListener("pointermove", onMove);
+  root.addEventListener("pointerup", onUp);
+  root.addEventListener("pointercancel", onUp);
+}
+twin.addEventListener("mousedown", (e) => { e.preventDefault(); stage.focus({ preventScroll: true }); });
+
+stage.addEventListener("click", (e) => {
+  const b = e.target.closest(".place");
+  if (dragged) { dragged = false; return; }
+  if (!b) return;
+  if (!picked.delete(b.dataset.id)) picked.add(b.dataset.id);
+  draw();
+  announce(picked.size ? plural(picked.size, "place") + " selected." : "Nothing selected.");
+});
+
+// ------------------------------------------------------------ the keyboard
+// With a place focused, zoom on that place. Otherwise on the middle.
+function keyPoint() {
+  const b = document.activeElement.closest("#stageA .place");
+  const c = b && E.toScreen(camA, middle(E.PLACES.find((p) => p.id === b.dataset.id)));
+  return c && inside(c) ? c : { x: view.w / 2, y: view.h / 2 };
+}
+
+function onKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;                  // the browser's own zoom stays the browser's
+  const far = e.shiftKey ? 240 : 60, zoomIn = () => zoomBoth(keyPoint(), KEY_STEP), zoomOut = () => zoomBoth(keyPoint(), 1 / KEY_STEP);
+  const keys = {
+    ArrowLeft: () => panBoth(far, 0), ArrowRight: () => panBoth(-far, 0),
+    ArrowUp: () => panBoth(0, far), ArrowDown: () => panBoth(0, -far),
+    "+": zoomIn, "=": zoomIn, "-": zoomOut, "_": zoomOut,
+    Digit0: () => flyTo(E.zoomTo(camA, keyPoint(), 1)), Digit1: () => flyTo(fitAll()), Digit2: fitPicked,
+    Escape: () => document.activeElement.blur()                    // the wheel scrolls the page again
+  };
+  const act = keys[e.key] || keys[e.code];
+  if (!act) return;
+  e.preventDefault();
+  stopMotion();
+  act();
+}
+stage.addEventListener("keydown", onKey);
+
+// Tab can reach a place that is off the map. Then the map goes to the place.
+function onFocus(e) {
+  stage.classList.add("awake");
+  const b = e.target.closest(".place");
+  if (!b || !b.matches(":focus-visible")) return;                  // a click is already looking at it
+  const c = middle(E.PLACES.find((p) => p.id === b.dataset.id)), s = E.toScreen(camA, c), edge = 28;
+  if (s.x > edge && s.y > edge && s.x < view.w - edge && s.y < view.h - edge) return;
+  flyTo({ x: c.x - view.w / 2 / camA.k, y: c.y - view.h / 2 / camA.k, k: camA.k });
+}
+stage.addEventListener("focusin", onFocus);
+stage.addEventListener("focusout", () => stage.classList.remove("awake"));
+
+// ------------------------------------------------------------- the buttons
+el("bOut").addEventListener("click", () => { stopMotion(); zoomBoth({ x: view.w / 2, y: view.h / 2 }, 1 / KEY_STEP); });
+el("bIn").addEventListener("click", () => { stopMotion(); zoomBoth({ x: view.w / 2, y: view.h / 2 }, KEY_STEP); });
+el("bFit").addEventListener("click", () => flyTo(fitAll()));
+el("bSel").addEventListener("click", fitPicked);
+for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => { stopMotion(); const g = b.dataset.go.split(" "); panBoth(60 * g[0], 60 * g[1]); });
+
+async function notches(n, factor) {
+  const mine = ++run;
+  for (let i = 0; i < n; i++) {
+    if (!calm.matches) await new Promise((r) => setTimeout(r, 150));
+    if (mine !== run) return;                                      // you did something else meanwhile
+    zoomBoth(spot.p, factor);
+  }
+  drawNow();
+  announce("Five notches " + (factor > 1 ? "in" : "out") + ". Left map: the spot is " + el("offA").textContent + ". Right map: " + el("offB").textContent + ".");
+}
+function startAgain() {
+  stopMotion();
+  spot = null;
+  camA = camB = fitAll();
+}
+// The same five notches for everybody: on the castle, or, when the
+// mistake is about the limit, on the ant at the highest zoom.
+el("bShow").addEventListener("click", () => {
+  const late = mistake() === "late";
+  startAgain();
+  const s = E.toScreen(camA, middle(E.PLACES.find((p) => p.id === (late ? "ant" : "castle")))), p = { x: Math.round(s.x), y: Math.round(s.y) };
+  if (late) camA = camB = E.zoomAt(camA, s, 1e6);
+  spot = { p: p, a: E.toWorld(camA, p), b: E.toWorld(camB, p) };
+  draw();
+  notches(5, E.STEP);
+});
+el("bBack").addEventListener("click", () => {
+  if (spot) notches(5, 1 / E.STEP); else announce("Zoom in first, then there is something to undo.");
+});
+el("bReset").addEventListener("click", () => { startAgain(); draw(); });
+function nameDemo() {
+  el("bShow").textContent = mistake() === "late" ? "At the highest zoom, turn 5 more notches" : "Zoom in 5 notches on the castle";
+  el("badName").textContent = { centre: "Zooms about the centre", corner: "Zooms about the corner", late: "Applies the limit too late" }[mistake()];
+}
+for (const r of document.getElementsByName("bad")) r.addEventListener("change", () => { nameDemo(); startAgain(); draw(); });
+
+// A new size keeps the middle of the map in the middle, and an untouched
+// map simply fits again.
+function onResize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || (w === view.w && h === view.h)) return;                // hidden, or nothing new
+  const home = camA && fitAll(), fresh = !camA || (camA === camB && camA.k === home.k && camA.x === home.x && camA.y === home.y);
+  const mid = camA && E.toWorld(camA, { x: view.w / 2, y: view.h / 2 });
+  view.w = w; view.h = h;
+  stopMotion();
+  spot = null;
+  camA = camB = fresh ? fitAll() : { x: mid.x - w / 2 / camA.k, y: mid.y - h / 2 / camA.k, k: camA.k };
+  drawNow();
+}
+nameDemo();
+onResize();
+new ResizeObserver(onResize).observe(stage);
+
+// ---------------------------------------------------------------- the facts
+// Every number in the text, the tables and the self-check is read through
+// these functions, so they cannot disagree. Results are kept, not repeated.
+const memo = {};
+function once(key, make) { if (!(key in memo)) memo[key] = make(); return memo[key]; }
+const COUNTS = [1, 3, 5, 10, 15], LATE = [1, 5, 11], TOP = { x: 0, y: 0, k: E.LIMITS.max };
+const SWEPT = (rule) => once("d" + rule, () => E.drift(rule, rule === "late" ? LATE : COUNTS, rule === "late" ? TOP : E.HOME));
+const D = (rule, n) => SWEPT(rule)[(rule === "late" ? LATE : COUNTS).indexOf(n)];
+const TRIP = (first, store, n, times) => once(["t", first, store, n, times].join(), () => E.roundTrip(first, n, store, times));
+const JOURNEY = (store, n) => once(["j", store, n].join(), () => E.journeys(n, store));
+const BIG = E.fit(E.ISLAND, E.VIEW, 40), placeView = (id) => E.fit(E.PLACES.find((p) => p.id === id), E.VIEW, 40);
+const PATH = (move, id) => once(["p", move, id].join(), () => E.flightPath(E[move], BIG, placeView(id), E.VIEW, 2000));
+const SWEEP = (kind) => once("g" + kind, () => E.gridSweep(20, kind === "tens" ? [1] : [1, 2, 5], 10000));
+const P = (x, y) => ({ x: x, y: y });
+const turned = (d, deg) => { const t = deg * Math.PI / 180, x = d / 2 * Math.cos(t), y = d / 2 * Math.sin(t); return [P(500 - x, 300 - y), P(500 + x, 300 + y)]; };
+const MISS = (move, to) => Math.max(...E.fingerMiss(E.PINCHES[move], P(400, 300), P(600, 300), to[0], to[1]));
+function jam(way) {                                                // the percent at which a 10% step no longer changes anything
+  let k = way === "out" ? 1 : 0.01;
+  for (let i = 0; i < 200; i++) { const n = E.round(100 * (way === "out" ? k / E.STEP : k * E.STEP)) / 100; if (n === k) break; k = n; }
+  return num(100 * k) + "%";
+}
+function jamIn() {                                                 // the highest percent that a step in cannot leave
+  let p = 1;
+  while (E.round((p + 1) * E.STEP) === p + 1) p += 1;
+  return p + "%";
+}
+const times = (v) => (v >= 1e6 ? num(v / 1e6) + " million" : v >= 100 ? num(v) : num(v, 2));
+function fact(key) {
+  const k = key.split(".");
+  if (k[0] === "d") { const r = D(k[1], Number(k[2])); return k[3] === "gone" ? pct1(r.gone) : px1(r[k[3]]); }
+  if (k[0] === "n") return num(D("centre", 1).positions);
+  if (k[0] === "f") return num(Math.pow(E.STEP, Number(k[1])), 2);
+  if (k[0] === "w") return times(E.turn(k[1], 1, Number(k[2]), -600 / Number(k[2])));
+  if (k[0] === "back") return num(E.turn("share", E.turn("share", 1, 6, -100), 6, 100), 2);
+  if (k[0] === "double") return num(Math.log(2) / Math.log(E.wheelFactor(k[1] === "line" ? -E.LINES : -E.NOTCH, 0, false, 0)), k[1] === "line" ? 0 : 1);
+  if (k[0] === "ladder") return num(Math.ceil(Math.log(E.LIMITS.max / E.LIMITS.min) / Math.log(E.STEP) - 1e-9));
+  if (k[0] === "t") { const r = TRIP(k[1], k[2], Number(k[3])); return k[4] === "zoom" ? zoomText(r.zoom) : px1(r[k[4]]); }
+  if (k[0] === "j") { const r = JOURNEY(k[1], Number(k[2])); return k[3] === "zoomOff" ? String(r.zoomOff) : px1(r[k[3]]); }
+  if (k[0] === "jam") return k[1] === "out" ? jam("out") : jamIn();
+  if (k[0] === "reach") { const v = E.reach(E.LIMITS.max, Number(k[1])); return v > 1e12 ? num(v / 1e12, 1) + " trillion" : num(v); }
+  if (k[0] === "twist") return px1(MISS("full", turned(200, Number(k[1]))));
+  if (k[0] === "stay") return px1(MISS("stay", [P(460, 340), P(660, 340)]));
+  if (k[0] === "g") return num(SWEEP(k[1])[k[2]]) + " px";
+  if (k[0] === "fly") { const v = PATH(k[1], k[2]); return num(k[3] === "start" ? v[0] : Math.max(...v)) + " px"; }
+  if (k[0] === "half") return num(100 * Math.log(E.slide(BIG, placeView("ant"), 0.5).k / BIG.k) / Math.log(placeView("ant").k / BIG.k)) + "%";
+  if (k[0] === "glide") return num(k[1] === "time" ? E.glide(1, 1e6, TAU) : E.glideByFrames(1, Number(k[1]), 0.95)) + " px";
+  throw new Error("unknown fact " + key);
+}
+
+// ------------------------------------------------------------------ tables
+function smallTables() {
+  const pt = P(700, 350);
+  table("tCam", ["corner at (200, 100), zoom", "canvas shows", "pixel (700, 350) is world point", "dragging 100 px moves the corner by"], [0.5, 1, 2, 8].map((k) => {
+    const c = { x: 200, y: 100, k: k }, w = E.toWorld(c, pt);
+    return { cls: k === 1 ? "here" : "", cells: [zoomText(k), num(E.VIEW.w / k) + " by " + num(E.VIEW.h / k) + " units", "(" + num(w.x, 2) + ", " + num(w.y, 2) + ")", num(c.x - E.pan(c, 100, 0).x, 1) + " units"] };
+  }));
+  const rows = [];
+  for (let i = 0, c = { x: 200, y: 100, k: 1 }; i <= 5; i++, c = E.zoomAt(c, pt, E.STEP)) {
+    const w = E.toWorld(c, pt);
+    rows.push({ cls: i ? "" : "here", cells: [i, num(c.k, 4), num(c.x, 2), num(c.y, 2), "(" + num(w.x, 2) + ", " + num(w.y, 2) + ")"] });
+  }
+  table("tPin", ["notches", "zoom", "corner x", "corner y", "world point under the pointer"], rows);
+  table("tStep", ["zoom now", "add 0.1: one notch in", "one notch out", "multiply by 1.1: one notch in", "one notch out"], [0.1, 0.5, 1, 4, 16].map((k) => {
+    const grow = (n) => (n <= 1e-9 ? "picture gone" : (n > k ? "+" : "") + num(100 * (n / k - 1), 1) + "%");
+    return { cls: k === 1 ? "here" : "", cells: [zoomText(k)].concat([k + 0.1, k - 0.1, k * E.STEP, k / E.STEP].map(grow)) };
+  }));
+  table("tSplit", ["600 px of wheel travel, arriving as", "only the direction", "add", "multiply by 1 + share", "exponential"],
+    [["6 notches of 100 px", 6], ["60 events of 10 px", 60], ["200 events of 3 px", 200]].map((c) => ({
+      cells: [c[0]].concat(["sign", "add", "share", "exp"].map((r) => times(E.turn(r, 1, c[1], -600 / c[1])) + " times")) })));
+  table("tUnit", ["one wheel event", "deltaY", "deltaMode", "ctrlKey", "factor if you read only deltaY", "factor here"], [
+    ["a notch, in pixels", -100, 0, false], ["a notch, in lines", -3, 1, false], ["a trackpad pinch to 105%", -100 * Math.log(1.05), 0, true], ["Ctrl held, a notch", -100, 0, true]].map((r) => ({
+    cells: [r[0], num(r[1], Number.isInteger(r[1]) ? 0 : 2), r[2] + (r[2] ? ", lines" : ", pixels"), r[3] ? "yes" : "no", num(E.wheelFactor(r[1], 0, false, 600), 3), num(E.wheelFactor(r[1], r[2], r[3], 600), 3)] })));
+  table("tPinch", ["two fingers, 200 px apart", "fingers miss their spots by", "if the move is forgotten"], [["spread to 300 px", [P(350, 300), P(650, 300)]], ["stay 200 px apart, both move (60, 40)", [P(460, 340), P(660, 340)]],
+    ["spread to 300 px and move (60, 40)", [P(410, 340), P(710, 340)]], ["stay 200 px apart, twist 10&deg;", turned(200, 10)], ["spread to 300 px, twist 20&deg;", turned(300, 20)]].map((r) => ({
+    cells: [r[0]].concat(["full", "stay"].map((m) => px1(MISS(m, r[1])))) })));
+  table("tGrid", ["zoom", "line every", "that is", "strong line every", "lines across 1,000 px", "with a fixed line every 20"], [0.02, 0.1, 0.5, 1, 4, 16, 256].map((k) => {
+    const g = E.gridStep(k, 20), size = g.digit * Math.pow(10, g.power), u = (v) => num(v, v < 0.995 ? 1 : 0) + (v === 1 ? " unit" : " units");
+    return { cls: k === 1 ? "here" : "", cells: [zoomText(k), u(size), num(size * k, 1) + " px", u(Math.pow(10, g.power + 1)), E.gridLines(0, E.VIEW.w / k, g).length, num(Math.floor(E.VIEW.w / k / 20) + 1)] };
+  }));
+}
+function flyTable() {
+  table("tFly", ["from the whole island to", "zoom at the end", "distance at the start", "farthest, steady flight", "farthest, sliding three numbers"], E.PLACES.map((p) => ({ cls: p.id === el("cFly").value ? "here" : "",
+    cells: [p.name, zoomText(placeView(p.id).k), fact("fly.flight." + p.id + ".start"), fact("fly.flight." + p.id + ".far"), fact("fly.slide." + p.id + ".far")] })));
+}
+function bigTables() {
+  table("tDrift", ["notches", "zoom grows", "about the pointer", "centre: average", "centre: worst", "corner: average", "corner: worst"], [1, 3, 5, 10].map((n) => ({ cls: n === 5 ? "here" : "",
+    cells: [n, fact("f." + n) + " times", "0.0 px"].concat(["centre", "corner"].flatMap((r) => ["avg", "worst"].map((f) => fact("d." + r + "." + n + "." + f)))) })));
+  table("tGone", ["notches", "zoom grows F times", "centre: spots off the canvas", "corner: spots off the canvas", "1 &minus; 1 / F&sup2;"], COUNTS.map((n) => ({ cls: n === 5 ? "here" : "",
+    cells: [n, fact("f." + n), fact("d.centre." + n + ".gone"), fact("d.corner." + n + ".gone"), pct1(1 - Math.pow(E.STEP, -2 * n))] })));
+  table("tLate", ["notches past the limit", "limit first", "limit last: average slide", "limit last: worst slide"], LATE.map((n) => ({ cells: [n, "0.0 px", fact("d.late." + n + ".avg"), fact("d.late." + n + ".worst")] })));
+  const cell = (r) => (r.avg < 1e-6 ? "0" : px1(r.avg) + (Math.abs(r.zoom - 1) > 1e-9 ? ", at " + zoomText(r.zoom) : "")), stores = Object.keys(E.STORES);
+  table("tTrip", ["pointer held still", "nothing rounded", "zoom in whole percent", "position in whole pixels", "both"], ["in", "out"].flatMap((first) => [5, 10, 20, 30].map((n) => ({
+    cells: [n + (first === "in" ? " in, then " + n + " out" : " out, then " + n + " in")].concat(stores.map((s) => cell(TRIP(first, s, n)))) }))));
+  table("tWalk", ["random notches, then all undone", "nothing rounded", "zoom in whole percent", "position in whole pixels", "both"], [10, 100, 1000].map((n) => ({
+    cells: [num(n)].concat(stores.map((s) => { const r = JOURNEY(s, n); return r.avg < 1e-6 ? "0" : px1(r.avg); })) })));
+  flyTable();
+}
+
+// ---------------------------------------------------------------- the chart
+el("cFly").innerHTML = E.PLACES.filter((p) => p.id !== "ant").map((p) => '<option value="' + p.id + '">' + p.name + "</option>").join("");
+const PLOTTED = [["flight", "Steady flight", "#0d9488"], ["slide", "Sliding three numbers", "#c2410c"]];
+function drawChart() {
+  const box = el("plot"), W = box.clientWidth;
+  if (!W) return;
+  const id = el("cFly").value, S = PLOTTED.map((l) => PATH(l[0], id)), peak = Math.max(...S.flat());
+  const size = Math.pow(10, Math.floor(Math.log10(peak))), top = [1, 2, 5, 10].map((m) => m * size).find((v) => v >= peak), l = 50, r = 10, t = 12, H = 230, b = 36;
+  const X = (i) => l + (W - l - r) * i / 2000, Y = (v) => t + (H - t - b) * (1 - v / top);
+  let g = "";
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v * top) + '" y2="' + Y(v * top) + '" stroke="#e2e8f0"/><text x="' + (l - 7) + '" y="' + (Y(v * top) + 4) + '" text-anchor="end">' + num(v * top) + "</text>";
+  for (const v of [0, 500, 1000, 1500, 2000]) g += '<text x="' + X(v) + '" y="' + (H - b + 17) + '" text-anchor="' + (v === 2000 ? "end" : v ? "middle" : "start") + '">' + v / 20 + "%</text>";
+  g += '<text x="' + (l + W - r) / 2 + '" y="' + (H - 3) + '" text-anchor="middle">share of the flight time</text>';
+  S.forEach((v, k) => {
+    let d = "";
+    for (let i = 0; i <= 2000; i += 20) d += (d ? "L" : "M") + X(i).toFixed(1) + " " + Y(v[i]).toFixed(1);
+    g += '<path d="' + d + '" fill="none" stroke="' + PLOTTED[k][2] + '" stroke-width="2" stroke-linejoin="round"/>';
+  });
+  g += '<line class="cross" y1="' + t + '" y2="' + (H - b) + '" stroke="#64748b" visibility="hidden"/>';
+  el("flyTitle").textContent = "PIXELS FROM THE MIDDLE OF THE CANVAS TO THE DESTINATION: " + E.PLACES.find((p) => p.id === id).name.toUpperCase();
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Two lines over the time of the flight. The steady one only falls, the other one rises first. The table below has the numbers." font-size="11.5" fill="#64748b">' + g + "</svg>";
+  const tip = document.createElement("div"), cross = box.querySelector(".cross");
+  tip.className = "tip"; tip.hidden = true; box.append(tip);
+  box.onpointermove = (e) => {
+    const i = Math.round(Math.min(1, Math.max(0, (e.clientX - box.getBoundingClientRect().left - l) / (W - l - r))) * 2000);
+    tip.hidden = false;
+    tip.innerHTML = num(i / 20) + "% of the time<br>" + PLOTTED.map((q, k) => q[1] + ": " + num(S[k][i]) + " px").join("<br>");
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+    tip.style.top = "16px";
+    tip.style.left = Math.max(0, X(i) + 12 + tip.offsetWidth > W ? X(i) - 12 - tip.offsetWidth : X(i) + 12) + "px";
+  };
+  box.onpointerleave = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); };
+}
+el("cFly").addEventListener("change", () => { drawChart(); flyTable(); });
+window.addEventListener("resize", drawChart);
+
+// -------------------------------------------------------------- Build tab
+const src = (...fns) => fns.map((f) => String(f).replace(/\n {2}/g, "\n")).join("\n\n");
+el("code1").textContent = src(E.toScreen, E.toWorld, E.pan);
+el("code2").textContent = src(E.limit, E.zoomTo, E.zoomAt);
+el("code3").textContent = src(E.wheelPixels, E.wheelFactor);
+el("code4").textContent = [local, onWheel].map((f, i) => (i ? "" : "const local = ") + String(f) + (i ? "" : ";")).join("\n\n") + '\n\nstage.addEventListener("wheel", onWheel, { passive: false });';
+el("code5").textContent = src(E.pinch) + "\n\n" + [onDown, onMove, startDrag].map(String).join("\n\n");
+el("code6").textContent = src(E.bounds, E.fit, E.flight) + "\n\n" + String(flyTo);
+el("code7").textContent = src(E.gridStep, E.gridLines);
+el("code8").textContent = [onKey, onFocus].map(String).join("\n\n");
+el("code8b").textContent = '<div class="stage" role="group" tabindex="0" aria-label="Map of an invented island" aria-describedby="keys">\n  <svg aria-hidden="true"> ... </svg>\n  ' +
+  '<button type="button" class="place" aria-pressed="true"><span>Lighthouse</span></button>\n  ...\n</div>\n<p id="said" role="status"></p>\n\n.stage { overflow: hidden; overflow: clip; touch-action: none; }';
+el("code9").textContent = src(E.glide) + "\n\n" + [letGo, announce].map(String).join("\n\n");
+smallTables();
+
+// ------------------------------------------------------------- self-check
+async function selfCheckPanel(fn) {
+  const checks = [], out = [];
+  let bad = 0;
+  fn((label, test, detail = "") => checks.push([label, test, detail]));
+  for (const [label, test, detail] of checks) {
+    const good = test();
+    if (!good) { bad += 1; console.error("SELF-CHECK FAIL: " + label); }
+    out.push('<div><span class="' + (good ? "ok" : "warn") + '">' + (good ? "PASS" : "FAIL") + "</span><span>" + label + '</span><span class="m">' + detail + "</span></div>");
+    await new Promise((r) => setTimeout(r));
+  }
+  const n = checks.length;
+  el("selftest").innerHTML = '<p class="note" style="margin:0 0 8px"><b class="' + (bad ? "warn" : "ok") + '">' + n + " checks, " + (bad ? bad + " FAILED" : "all passing") + "</b>.</p>" + out.join("");
+}
+
+const PROSE = [...document.querySelectorAll("[data-v]")].map((n) => ({ key: n.dataset.v, written: n.textContent.trim(), live: "", node: n }));
+
+function selfChecks(t) {
+  const rnd = E.mulberry32(E.SEED + 1), some = (n, f) => { for (let i = 0; i < n; i++) if (!f(i)) return false; return true; };
+  const cam = () => ({ x: 4000 * rnd() - 2000, y: 4000 * rnd() - 2000, k: 0.05 * Math.pow(2000, rnd()) }), at = () => P(E.VIEW.w * rnd(), E.VIEW.h * rnd());
+  const close = (a, b, e) => Math.abs(a - b) <= (e || 1e-7) * Math.max(1, Math.abs(b)), same = (a, b, e) => close(a.x, b.x, e) && close(a.y, b.y, e);
+  const still = (a, b, p) => same(E.toScreen(b, E.toWorld(a, p)), p);
+
+  // ---- the camera
+  t("to the world and back gives the same pixel", () => some(1000, () => { const c = cam(), p = at(); return same(E.toScreen(c, E.toWorld(c, p)), p); }), "1,000 random cameras");
+  t("zooming keeps the spot under the pointer still", () => some(1000, () => { const c = cam(), p = at(); return still(c, E.zoomAt(c, p, 0.2 + 4 * rnd()), p); }), "1,000 random cameras, factors from 0.2 to 4.2");
+  t("and everything else moves straight away from it, by the factor", () => some(500, () => {
+    const c = cam(), p = at(), q = at(), d = E.zoomAt(c, p, 1.5), s = E.toScreen(d, E.toWorld(c, q)), f = d.k / c.k;
+    return same(s, P(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f));
+  }));
+  t("at the highest and lowest zoom another notch changes nothing at all", () => some(500, () => [E.LIMITS.max, E.LIMITS.min].every((k, i) => {
+    const c = Object.assign(cam(), { k: k }), d = E.zoomAt(c, at(), i ? 1 / E.STEP : E.STEP);
+    return d.x === c.x && d.y === c.y && d.k === c.k;
+  })), "equal to the last digit");
+  t("a drag of 37 pixels moves the picture by 37 pixels at every zoom", () => some(500, () => { const c = cam(), q = at(), s = E.toScreen(E.pan(c, 37, -12), E.toWorld(c, q)); return same(s, P(q.x + 37, q.y - 12)); }));
+
+  // ---- the wheel
+  t("the same travel gives the same zoom however it is cut up", () => [1, 6, 60, 200].every((n) => close(E.turn("exp", 1, n, -600 / n), Math.pow(1.1, 6), 1e-12)), "1, 6, 60 and 200 events");
+  t("AGAINST THE OTHERS: reading only the direction makes 60 small events zoom over 300 times", () => E.turn("sign", 1, 60, -10) > 300 && E.turn("exp", 1, 60, -10) < 1.8, fact("w.sign.60") + " times against " + fact("w.exp.60"));
+  t("three lines and a hundred pixels are the same notch", () => close(E.wheelFactor(-3, 1, false, 600), 1.1, 1e-12) && close(E.wheelFactor(-100, 0, false, 600), 1.1, 1e-12));
+  t("a trackpad pinch gives back the scale the browser put in", () => [0.7, 0.98, 1.01, 1.3].every((s) => close(E.wheelFactor(-100 * Math.log(s), 0, true, 600), s, 1e-12)));
+  t("Ctrl and a real notch is one notch", () => close(E.wheelFactor(-100, 0, true, 600), 1.1, 1e-12), "at the pinch rate it would be " + num(Math.exp(1), 2) + " times");
+  t("adding 0.1 per notch reaches zero from 10%, multiplying never does", () => 0.1 - 0.1 <= 0 && some(200, (i) => Math.pow(1 / E.STEP, i) > 0));
+
+  // ---- two fingers
+  t("without a twist both fingers stay on their spots", () => some(500, () => {
+    const a = at(), b = at(), f = 0.5 + rnd(), m = P(200 * rnd() - 100, 200 * rnd() - 100), c = P((a.x + b.x) / 2, (a.y + b.y) / 2), go = (p) => P(c.x + (p.x - c.x) * f + m.x, c.y + (p.y - c.y) * f + m.y);
+    return Math.hypot(a.x - b.x, a.y - b.y) < 20 || Math.max(...E.fingerMiss(E.PINCHES.full, a, b, go(a), go(b))) < 1e-6;
+  }), "500 random pinches");
+  t("with a twist each finger is off by the gap between them times the sine of half the angle", () => [5, 10, 20, 45].every((d) => [150, 200, 300].every((w) => close(MISS("full", turned(w, d)), w * Math.sin(d * Math.PI / 360), 1e-6))));
+  t("moving one finger and then the other ends where moving both at once does", () => some(300, () => {
+    const c = Object.assign(cam(), { k: 1 }), a = P(300, 200), b = P(600, 400), q = P(300 + 60 * rnd(), 200 - 60 * rnd()), r = P(600 + 60 * rnd(), 400 + 60 * rnd());
+    const one = E.pinch(E.pinch(c, a, b, q, b), q, b, q, r), both = E.pinch(c, a, b, q, r);
+    return same(one, both) && close(one.k, both.k);
+  }), "Chromium reports the two fingers one after the other");
+
+  // ---- views
+  t("a fitted box touches the padding on one axis, is inside it on the other, and is centred", () => some(300, () => {
+    const b = { x: 999 * rnd(), y: 999 * rnd(), w: 20 + 999 * rnd(), h: 20 + 999 * rnd() }, c = E.fit(b, E.VIEW, 40), w = b.w * c.k, h = b.h * c.k;
+    return w < 920 + 1e-6 && h < 520 + 1e-6 && (close(w, 920) || close(h, 520)) && same(E.toScreen(c, middle(b)), P(500, 300));
+  }));
+  t("a box with no size stops at the highest zoom instead of dividing by zero", () => E.fit({ x: 5, y: 5, w: 0, h: 0 }, E.VIEW, 40).k === E.LIMITS.max);
+  t("a flight starts and ends exactly on its two views", () => E.PLACES.every((p) => { const b = placeView(p.id), s = E.flight(BIG, b, 0); return E.flight(BIG, b, 1) === b && s.x === BIG.x && s.k === BIG.k; }));
+  t("on every steady flight the destination only ever comes closer", () => E.PLACES.every((p) => PATH("flight", p.id).every((v, i, a) => !i || v <= a[i - 1] + 1e-6)), E.PLACES.length + " flights, 2,000 steps each");
+  t("sliding the three numbers sends the lighthouse away first", () => Math.max(...PATH("slide", "lighthouse")) > 3 * PATH("slide", "lighthouse")[0], fact("fly.slide.lighthouse.start") + " at the start, then " + fact("fly.slide.lighthouse.far"));
+
+  // ---- the grid
+  t("grid lines are never closer than 20 px and never 50 px apart or more", () => SWEEP("one").near >= 20 - 1e-6 && SWEEP("one").far < 50, "10,001 zooms from 2% to 25,600%");
+  t("every strong line is also an ordinary line", () => some(300, () => { const g = E.gridStep(cam().k, 20), m = 3.5 * Math.pow(10, g.power + 1); return E.gridLines(-m, m, g).filter((l) => l.strong).length === 7; }));
+  t("the third line after 0 is 0.3, not 0.30000000000000004", () => E.gridLines(0, 1, { digit: 1, power: -1 }).map((l) => l.at).join() === "0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1", "3 * 0.1 is " + 3 * 0.1);
+
+  // ---- rounding
+  t("nothing rounded: in and out again is off by less than a billionth of a pixel", () => ["in", "out"].every((f) => [5, 10, 20, 30].every((n) => TRIP(f, "exact", n).worst < 1e-9)) && JOURNEY("exact", 1000).worst < 1e-9);
+  t("NOT WHAT I EXPECTED: rounding costs nothing when you go in first", () => [5, 10, 20, 30].every((n) => ["zoom", "place", "both"].every((s) => TRIP("in", s, n).worst < 1e-9)), "every pointer pixel, up to 30 notches");
+  t("going out first it does cost", () => TRIP("out", "place", 20).avg > 5 && TRIP("out", "zoom", 20).zoom !== 1, fact("t.out.place.20.avg") + " on average for whole pixels, and " + fact("t.out.zoom.20.zoom") + " instead of 100% for whole percents");
+  t("and ten such round trips are off by exactly as much as one", () => ["zoom", "place", "both"].every((s) => close(TRIP("out", s, 20, 10).avg, TRIP("out", s, 20).avg, 1e-9)));
+
+  // ---- the findings
+  t("the share of spots lost by zooming about the centre follows 1 - 1/F&sup2;", () => COUNTS.every((n) => Math.abs(D("centre", n).gone - 1 + Math.pow(E.STEP, -2 * n)) < 0.005), "within half a percentage point");
+  t("eleven notches past the limit take the spot all the way to the corner", () => { let c = TOP; const p = P(700, 350), w = E.toWorld(c, p); for (let i = 0; i < 11; i++) c = E.zoomLate(c, p, E.STEP); return same(E.toScreen(c, w), P(0, 0)); });
+  t("every number written in the text matches the one measured just now", () => PROSE.every((p) => p.written === p.live),
+    PROSE.filter((p) => p.written !== p.live).map((p) => p.key + ": " + p.written + " / " + p.live).join("; ") || PROSE.length + " numbers");
+
+  // ---- the page
+  t("the browser draws every place where the camera says it is", () => {
+    drawNow();
+    const o = stage.getBoundingClientRect();
+    return !o.width || [...stage.querySelectorAll(".place")].every((b, i) => {
+      const r = b.getBoundingClientRect(), c = E.toScreen(camA, middle(E.PLACES[i]));
+      return Math.abs(r.left + r.width / 2 - o.left - c.x) < 0.1 && Math.abs(r.top + r.height / 2 - o.top - c.y) < 0.1 && r.width > 23.9 && r.height > 23.9;
+    });
+  }, E.PLACES.length + " places, each at least 24 by 24 px");
+  t("every place is a named button, and everything a drag or a pinch does has a button too", () => [...stage.querySelectorAll(".place")].every((b) => b.tagName === "BUTTON" && b.textContent.trim()) &&
+    ["bIn", "bOut", "bFit", "bSel"].every((i) => el(i).tagName === "BUTTON") && document.querySelectorAll("button[data-go]").length === 4);
+}
+
+// The measuring takes a second or two, so it runs in slices and lets the
+// browser breathe in between.
+async function measureEverything() {
+  const jobs = [];
+  for (const r of ["centre", "corner", "late"]) jobs.push(() => SWEPT(r));
+  for (const f of ["in", "out"]) for (const s in E.STORES) for (const n of [5, 10, 20, 30]) jobs.push(() => TRIP(f, s, n));
+  for (const s in E.STORES) { jobs.push(() => TRIP("out", s, 20, 10)); for (const n of [10, 100, 1000]) jobs.push(() => JOURNEY(s, n)); }
+  for (const p of E.PLACES) for (const m of ["flight", "slide"]) jobs.push(() => PATH(m, p.id));
+  jobs.push(() => SWEEP("one"), () => SWEEP("tens"));
+  let t0 = performance.now();
+  for (const job of jobs) {
+    job();
+    if (performance.now() - t0 > 20) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); }
+  }
+  for (const p of PROSE) { p.live = fact(p.key); p.node.textContent = p.live; }
+  bigTables();
+  drawChart();
+  await selfCheckPanel(selfChecks);
+}
+measureEverything();
+</script>
+</body>
+</html>

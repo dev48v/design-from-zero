@@ -88,6 +88,7 @@ Every lesson is a single, self-contained HTML file with three tabs — 👁 **LO
 - [DesignFromZero · Day 83 — Presence Cursors](https://dev48.in/design/day83-presence-cursors.html) — `day83-presence-cursors.html`
 - [DesignFromZero · Day 84 — Menu Aim](https://dev48.in/design/day84-menu-aim.html) — `day84-menu-aim.html`
 - [DesignFromZero · Day 85 — Justified Photo Gallery](https://dev48.in/design/day85-justified-gallery.html) — `day85-justified-gallery.html`
+- [DesignFromZero · Day 86 — Pan and Zoom Canvas](https://dev48.in/design/day86-pan-zoom-canvas.html) — `day86-pan-zoom-canvas.html`
 
 ---
 Part of **Zero to Hero** — build something real from scratch, every day: https://dev48v.infy.uk
